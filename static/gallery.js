@@ -1,4 +1,7 @@
 function initializeGalleryContent(content) {
+  const sortSubmit = content.querySelector('.results-sort button');
+  if (sortSubmit) sortSubmit.hidden = true;
+
   for (const image of content.querySelectorAll('.art img')) {
     const hideImage = () => { image.hidden = true; };
     image.addEventListener('error', hideImage, { once: true });
@@ -35,7 +38,7 @@ const desktop = matchMedia('(width > 750px)');
 let pendingCatalogRequest;
 let displayedCatalogUrl = location.href;
 
-async function navigateCatalog(url) {
+async function navigateCatalog(url, { syncFilters = false, focus } = {}) {
   pendingCatalogRequest?.abort();
   const controller = new AbortController();
   pendingCatalogRequest = controller;
@@ -50,7 +53,23 @@ async function navigateCatalog(url) {
     if (!results) throw new Error('Missing catalog results');
     if (url.href !== location.href) history.pushState(null, '', url);
     displayedCatalogUrl = location.href;
+    const restoreFocus = focus && document.activeElement === focus;
+    filters.elements.sort.value = results.querySelector('[name="sort"]').value;
+    if (syncFilters) {
+      for (const name of ['q', 'year', 'match']) {
+        const selector = `[name="${name}"]`;
+        document.querySelector(selector).value = page.querySelector(selector).value;
+      }
+      const selectedColors = new Set(
+        Array.from(page.querySelectorAll('.filters [name="color"]:checked'), (input) => input.value)
+      );
+      for (const input of filters.querySelectorAll('[name="color"]')) {
+        input.checked = selectedColors.has(input.value);
+      }
+      filters.querySelector('[data-color-mode]').hidden = selectedColors.size < 2;
+    }
     document.querySelector('.results').replaceWith(results);
+    if (restoreFocus) results.querySelector(syncFilters ? '#results-title' : '[name="sort"]').focus();
     initializeGalleryContent(results);
   } catch {
     if (!controller.signal.aborted) location.assign(url);
@@ -85,3 +104,22 @@ if (filters) {
     }
   });
 }
+
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('[data-catalog-action]');
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  navigateCatalog(new URL(link.href), { syncFilters: true, focus: link });
+});
+
+document.addEventListener('change', (event) => {
+  const sort = event.target;
+  const form = sort.closest('.results-sort');
+  if (!form) return;
+  const query = new URLSearchParams(new FormData(form));
+  if (sort.value === 'new') query.delete('sort');
+  const url = new URL(form.action);
+  url.search = query;
+  navigateCatalog(url, { focus: sort });
+});

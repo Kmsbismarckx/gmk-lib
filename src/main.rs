@@ -30,6 +30,8 @@ struct Gallery<'a> {
     filters: Filters,
     years: Vec<u16>,
     colors: Vec<&'a str>,
+    active_filters: Vec<ActiveFilter>,
+    reset_url: String,
     cards: Vec<Card<'a>>,
     total: usize,
     matched: usize,
@@ -37,6 +39,11 @@ struct Gallery<'a> {
     pages: usize,
     previous: Option<String>,
     next: Option<String>,
+}
+
+struct ActiveFilter {
+    label: String,
+    url: String,
 }
 
 struct Card<'a> {
@@ -109,6 +116,39 @@ fn gallery_url(query: &str) -> String {
 async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Response {
     let raw = raw.as_deref().unwrap_or_default();
     let filters = Filters::from_query(raw);
+    let mut active_filters = Vec::new();
+    if !filters.search.is_empty() {
+        let mut remaining = filters.clone();
+        remaining.search.clear();
+        active_filters.push(ActiveFilter {
+            label: format!("{}: {}", app.labels["search"], filters.search),
+            url: gallery_url(&remaining.to_query()),
+        });
+    }
+    if let Some(year) = filters.year {
+        let mut remaining = filters.clone();
+        remaining.year = None;
+        active_filters.push(ActiveFilter {
+            label: format!("{}: {year}", app.labels["year"]),
+            url: gallery_url(&remaining.to_query()),
+        });
+    }
+    for color in &filters.colors {
+        let mut remaining = filters.clone();
+        remaining.colors.remove(color);
+        remaining.all_colors &= remaining.colors.len() >= 2;
+        active_filters.push(ActiveFilter {
+            label: app.labels.get(color).unwrap_or(color).clone(),
+            url: gallery_url(&remaining.to_query()),
+        });
+    }
+    let reset_url = gallery_url(
+        &Filters {
+            sort: filters.sort.clone(),
+            ..Filters::default()
+        }
+        .to_query(),
+    );
     let matches = filters.apply(&app.sets);
     let matched = matches.len();
     let pages = matched.div_ceil(PAGE_SIZE).max(1);
@@ -146,6 +186,8 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
     render(Gallery {
         labels: &app.labels,
         filters,
+        active_filters,
+        reset_url,
         cards,
         years: years.into_iter().rev().collect(),
         colors: colors.into_iter().collect(),

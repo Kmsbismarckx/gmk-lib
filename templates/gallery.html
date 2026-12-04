@@ -8,7 +8,7 @@
     </section>
     <div class="catalog">
       <form class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
-        <div class="filter-heading"><h2>{{ labels["filters"] }}</h2><a href="/">{{ labels["reset"] }}</a></div>
+        <div class="filter-heading"><h2>{{ labels["filters"] }}</h2></div>
         <label class="field">{{ labels["search"] }}
           <input type="search" name="q" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
         </label>
@@ -39,22 +39,45 @@
             {% endfor %}
           </select>
         </label>
-        <label class="field">{{ labels["sort"] }}
-          <select name="sort">
-            {% for option in ["new", "old", "az", "za"] %}
-            <option value="{{ option }}"{% if filters.sort == *option %} selected{% endif %}>{{ labels[*option] }}</option>
-            {% endfor %}
-          </select>
-        </label>
+        <input type="hidden" name="sort" value="{{ filters.sort }}">
         <button class="primary" type="submit">{{ labels["apply"] }}</button>
       </form>
       <section class="results" aria-labelledby="results-title">
         <header class="results-head">
-          <div><h2 id="results-title">{{ labels["sets"] }}</h2><p role="status">{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
+          <div><h2 id="results-title" tabindex="-1">{{ labels["sets"] }}</h2><p role="status">{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
           <button type="button" class="quiet" data-share data-copied="{{ labels["copied"] }}" hidden>{{ labels["share"] }}</button>
         </header>
+        <div class="results-controls">
+          {% if !active_filters.is_empty() %}
+          <div class="active-filters">
+            {% for filter in active_filters %}
+            <a class="active-filter" href="{{ filter.url }}" data-catalog-action aria-label="{{ labels["remove"] }} {{ filter.label }}">
+              <span>{{ filter.label }}</span><span aria-hidden="true">×</span>
+            </a>
+            {% endfor %}
+            {% if filters.colors.len() >= 2 %}
+            <span class="active-mode">{% if filters.all_colors %}{{ labels["all"] }}{% else %}{{ labels["any"] }}{% endif %}</span>
+            {% endif %}
+            <a class="reset-filters" href="{{ reset_url }}" data-catalog-action>{{ labels["reset"] }}</a>
+          </div>
+          {% endif %}
+          <form class="results-sort" action="/" method="get">
+            {% if !filters.search.is_empty() %}<input type="hidden" name="q" value="{{ filters.search }}">{% endif %}
+            {% if let Some(year) = filters.year %}<input type="hidden" name="year" value="{{ year }}">{% endif %}
+            {% for color in filters.colors %}<input type="hidden" name="color" value="{{ color }}">{% endfor %}
+            {% if filters.all_colors %}<input type="hidden" name="match" value="all">{% endif %}
+            <label class="field">{{ labels["sort"] }}
+              <select name="sort">
+                {% for option in ["new", "old", "az", "za"] %}
+                <option value="{{ option }}"{% if filters.sort == *option %} selected{% endif %}>{{ labels[*option] }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button type="submit" class="quiet">{{ labels["sort"] }}</button>
+          </form>
+        </div>
         {% if cards.is_empty() %}
-          <div class="empty"><p>{{ labels["empty"] }}</p><a href="/">{{ labels["reset"] }}</a></div>
+          <div class="empty"><p>{{ labels["empty"] }}</p></div>
         {% else %}
         <div class="gallery">
           {% for card in cards %}
