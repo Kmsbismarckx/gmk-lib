@@ -247,6 +247,7 @@ impl Filters {
                 _ => {}
             }
         }
+        filters.all_colors &= filters.colors.len() >= 2;
         filters
     }
 

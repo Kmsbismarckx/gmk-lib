@@ -12,14 +12,6 @@
         <label class="field">{{ labels["search"] }}
           <input type="search" name="q" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
         </label>
-        <label class="field">{{ labels["year"] }}
-          <select name="year">
-            <option value="">{{ labels["all_years"] }}</option>
-            {% for year in years %}
-            <option value="{{ year }}"{% if filters.year.as_ref() == Some(year) %} selected{% endif %}>{{ year }}</option>
-            {% endfor %}
-          </select>
-        </label>
         <fieldset>
           <legend>{{ labels["colors"] }}</legend>
           <div class="color-picks">
@@ -28,14 +20,23 @@
               <input type="checkbox" name="color" value="{{ color }}"{% if filters.includes_color(color) %} checked{% endif %}>
               <span class="filter-swatch" data-color="{{ color }}" aria-hidden="true"></span>
               <span>{{ labels[*color] }}</span>
+              <span class="pick-check" aria-hidden="true">✓</span>
             </label>
             {% endfor %}
           </div>
         </fieldset>
-        <label class="field">{{ labels["color_mode"] }}
+        <label class="field" data-color-mode{% if filters.colors.len() < 2 %} hidden{% endif %}>{{ labels["color_mode"] }}
           <select name="match">
             <option value="any"{% if !filters.all_colors %} selected{% endif %}>{{ labels["any"] }}</option>
             <option value="all"{% if filters.all_colors %} selected{% endif %}>{{ labels["all"] }}</option>
+          </select>
+        </label>
+        <label class="field">{{ labels["year"] }}
+          <select name="year">
+            <option value="">{{ labels["all_years"] }}</option>
+            {% for year in years %}
+            <option value="{{ year }}"{% if filters.year.as_ref() == Some(year) %} selected{% endif %}>{{ year }}</option>
+            {% endfor %}
           </select>
         </label>
         <label class="field">{{ labels["sort"] }}
@@ -49,7 +50,7 @@
       </form>
       <section class="results" aria-labelledby="results-title">
         <header class="results-head">
-          <div><h2 id="results-title">{{ labels["sets"] }}</h2><p>{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
+          <div><h2 id="results-title">{{ labels["sets"] }}</h2><p role="status">{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
           <button type="button" class="quiet" data-share data-copied="{{ labels["copied"] }}" hidden>{{ labels["share"] }}</button>
         </header>
         {% if cards.is_empty() %}

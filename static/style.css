@@ -112,12 +112,15 @@ h1 { font-size: clamp(2.4rem, 6vw, 5.4rem); line-height: .98; letter-spacing: -.
 .filter-heading, .results-head, .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .filter-heading h2, .round-info h2 { font-size: 1.05rem; }
 .filter-heading a, .empty a { color: var(--accent); font-weight: 650; font-size: .875rem; text-underline-offset: 3px; }
+.field[hidden] { display: none; }
 .field { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
 input[type=search], select { min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); min-height: 42px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 .color-picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick { position: relative; display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px; background: var(--field); border: 1px solid var(--line); border-radius: 20px; cursor: pointer; font-size: .875rem; }
+.pick-check { visibility: hidden; color: var(--accent); }
+.pick:has(input:checked) .pick-check { visibility: visible; }
 .pick:has(input:checked) { background: var(--selected); border-color: var(--accent); }
 .pick:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -126,7 +129,7 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 [data-color=blue] { --swatch: #4c6ca5; } [data-color=gray] { --swatch: #a4a4b1; }
 [data-color=green] { --swatch: #76936d; } [data-color=orange] { --swatch: #db8455; }
 [data-color=pink] { --swatch: #e5afb8; } [data-color=purple] { --swatch: #a486be; }
-[data-color=white] { --swatch: var(--on-accent); } [data-color=yellow] { --swatch: #f0c95e; }
+[data-color=white] { --swatch: #fff; } [data-color=yellow] { --swatch: #f0c95e; }
 .primary, .quiet { padding: 8px 13px; border-radius: 8px; min-height: 42px; font-size: .875rem; font-weight: 700; }
 .primary { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
 .primary:hover { background: var(--accent-hover); }
