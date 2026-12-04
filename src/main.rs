@@ -252,6 +252,21 @@ fn render(template: impl Template) -> Response {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args_os().skip(1);
+    if let Some(command) = args.next() {
+        if command == "validate"
+            && let Some(path) = args.next()
+            && args.next().is_none()
+        {
+            let (sets, rounds) = catalog::validate(FsPath::new(&path))?;
+            println!("Catalog valid ({sets} sets, {rounds} rounds)");
+            return Ok(());
+        }
+        return Err(
+            std::io::Error::other("Usage: gmk-library [validate <catalog.sqlite3>]").into(),
+        );
+    }
+
     let db_path = std::env::var_os("GMK_DB_PATH").unwrap_or_else(|| "data/catalog.sqlite3".into());
     let sets = catalog::load(FsPath::new(&db_path))?;
     let mut labels: Labels = serde_json::from_str(include_str!("../locales/en.json"))?;
