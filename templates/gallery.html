@@ -32,8 +32,8 @@
           </fieldset>
           <label class="field" data-color-mode{% if filters.colors.len() < 2 %} hidden{% endif %}>{{ labels["color_mode"] }}
             <select name="match">
-              <option value="any"{% if !filters.all_colors %} selected{% endif %}>{{ labels["any"] }}</option>
-              <option value="all"{% if filters.all_colors %} selected{% endif %}>{{ labels["all"] }}</option>
+              <option value="any"{% if !filters.all_colors() %} selected{% endif %}>{{ labels["any"] }}</option>
+              <option value="all"{% if filters.all_colors() %} selected{% endif %}>{{ labels["all"] }}</option>
             </select>
           </label>
           <label class="field">{{ labels["year"] }}
@@ -62,21 +62,21 @@
           {% if !active_filters.is_empty() %}
           <div class="active-filters">
             {% for filter in active_filters %}
-            <a class="active-filter" href="{{ filter.url }}" data-catalog-action aria-label="{{ labels["remove"] }} {{ filter.label }}">
+            <a class="active-filter" href="{{ filter.url }}" data-catalog-action="{{ filter.field }}"{% if let Some(color) = filter.color %} data-color="{{ color }}"{% endif %} aria-label="{{ labels["remove"] }} {{ filter.label }}">
               <span>{{ filter.label }}</span><span aria-hidden="true">×</span>
             </a>
             {% endfor %}
             {% if filters.colors.len() >= 2 %}
-            <span class="active-mode">{% if filters.all_colors %}{{ labels["all"] }}{% else %}{{ labels["any"] }}{% endif %}</span>
+            <span class="active-mode">{% if filters.all_colors() %}{{ labels["all"] }}{% else %}{{ labels["any"] }}{% endif %}</span>
             {% endif %}
-            <a class="reset-filters" href="{{ reset_url }}" data-catalog-action>{{ labels["reset"] }}</a>
+            <a class="reset-filters" href="{{ reset_url }}" data-catalog-action="reset">{{ labels["reset"] }}</a>
           </div>
           {% endif %}
           <form class="results-sort" action="/" method="get">
             {% if !filters.search.is_empty() %}<input type="hidden" name="q" value="{{ filters.search }}">{% endif %}
             {% if let Some(year) = filters.year %}<input type="hidden" name="year" value="{{ year }}">{% endif %}
             {% for color in filters.colors %}<input type="hidden" name="color" value="{{ color }}">{% endfor %}
-            {% if filters.all_colors %}<input type="hidden" name="match" value="all">{% endif %}
+            {% if filters.all_colors() %}<input type="hidden" name="match" value="all">{% endif %}
             <label class="field">{{ labels["sort"] }}
               <select name="sort">
                 {% for option in ["new", "old", "az", "za"] %}

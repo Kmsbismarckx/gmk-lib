@@ -42,6 +42,8 @@ struct Gallery<'a> {
 }
 
 struct ActiveFilter {
+    field: &'static str,
+    color: Option<String>,
     label: String,
     url: String,
 }
@@ -126,6 +128,8 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         let mut remaining = filters.clone();
         remaining.search.clear();
         active_filters.push(ActiveFilter {
+            field: "q",
+            color: None,
             label: format!("{}: {}", app.labels["search"], filters.search),
             url: gallery_url(&remaining.to_query()),
         });
@@ -134,6 +138,8 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         let mut remaining = filters.clone();
         remaining.year = None;
         active_filters.push(ActiveFilter {
+            field: "year",
+            color: None,
             label: format!("{}: {year}", app.labels["year"]),
             url: gallery_url(&remaining.to_query()),
         });
@@ -141,19 +147,16 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
     for color in &filters.colors {
         let mut remaining = filters.clone();
         remaining.colors.remove(color);
-        remaining.all_colors &= remaining.colors.len() >= 2;
         active_filters.push(ActiveFilter {
+            field: "color",
+            color: Some(color.clone()),
             label: app.labels.get(color).unwrap_or(color).clone(),
             url: gallery_url(&remaining.to_query()),
         });
     }
-    let reset_url = gallery_url(
-        &Filters {
-            sort: filters.sort.clone(),
-            ..Filters::default()
-        }
-        .to_query(),
-    );
+    let mut reset = Filters::default();
+    reset.sort.clone_from(&filters.sort);
+    let reset_url = gallery_url(&reset.to_query());
     let matches = filters.apply(&app.sets);
     let matched = matches.len();
     let pages = matched.div_ceil(PAGE_SIZE).max(1);

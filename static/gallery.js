@@ -34,53 +34,10 @@ function initializeGalleryContent(content) {
 initializeGalleryContent(document);
 
 const filters = document.querySelector('.filters');
-const desktop = matchMedia('(width > 750px)');
-let pendingCatalogRequest;
-let searchTimer;
-let displayedCatalogUrl = location.href;
-
-async function navigateCatalog(url, { syncFilters = false, focus } = {}) {
-  if (syncFilters) clearTimeout(searchTimer);
-  pendingCatalogRequest?.abort();
-  const controller = new AbortController();
-  pendingCatalogRequest = controller;
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(response.statusText);
-    const markup = await response.text();
-    if (controller.signal.aborted) return;
-
-    const page = new DOMParser().parseFromString(markup, 'text/html');
-    const results = page.querySelector('.results');
-    if (!results) throw new Error('Missing catalog results');
-    if (url.href !== location.href) history.pushState(null, '', url);
-    displayedCatalogUrl = location.href;
-    const restoreFocus = focus && document.activeElement === focus;
-    filters.elements.sort.value = results.querySelector('[name="sort"]').value;
-    if (syncFilters) {
-      filters.elements.q.value = page.querySelector('.catalog-search input').value;
-      restoreFilterControls(new FormData(results.querySelector('.results-sort')));
-    }
-    document.querySelector('.results').replaceWith(results);
-    if (restoreFocus) results.querySelector(syncFilters ? '#results-title' : '[name="sort"]').focus();
-    initializeGalleryContent(results);
-  } catch {
-    if (!controller.signal.aborted) location.assign(url);
-  }
-}
-
-function restoreFilterControls(values) {
-  filters.elements.year.value = values.get('year') ?? '';
-  filters.elements.match.value = values.get('match') ?? 'any';
-  const colors = new Set(values.getAll('color'));
-  for (const input of filters.querySelectorAll('[name="color"]')) {
-    input.checked = colors.has(input.value);
-  }
-  filters.querySelector('[data-color-mode]').hidden = colors.size < 2;
-}
 
 if (filters) {
   const sidebar = filters.parentElement;
+  const desktop = matchMedia('(width > 750px)');
   const search = filters.elements.namedItem('q');
   const matchMode = filters.querySelector('[data-color-mode]');
   const matchSelect = matchMode.querySelector('select');
@@ -90,29 +47,94 @@ if (filters) {
   const resetButton = filters.querySelector('[data-reset-draft]');
   const previewButton = filters.querySelector('[data-filter-preview]');
   const previewFallback = previewButton.textContent;
-  let draftSearch;
-  let pendingPreview;
-  let submittedFilters;
 
-  function catalogUrl(searchValue) {
-    const query = new URLSearchParams(new FormData(filters));
-    query.set('q', searchValue);
+  let displayedUrl = location.href;
+  let applied = new URLSearchParams(new FormData(document.querySelector('.results-sort')));
+  let requested = new URLSearchParams(applied);
+  let pendingCatalogRequest;
+  let searchTimer;
+  let pendingPreview;
+  let resetDraftSearch = false;
+  let dialogBaseUrl;
+  let submittedDraft;
+
+  function normalizeQuery(query) {
     for (const [name, defaultValue] of [['q', ''], ['year', ''], ['match', 'any'], ['sort', 'new']]) {
       if (query.get(name) === defaultValue) query.delete(name);
     }
+    if (query.getAll('color').length < 2) query.delete('match');
+  }
 
+  function catalogUrl(query) {
     const url = new URL(filters.action);
     url.search = query;
     return url;
   }
 
-  function applyCatalogFilters() {
-    clearTimeout(searchTimer);
-    navigateCatalog(catalogUrl(search.value.trim()));
+  async function navigateCatalog(query, focus) {
+    normalizeQuery(query);
+    requested = query;
+    const url = catalogUrl(query);
+    pendingCatalogRequest?.abort();
+    const controller = new AbortController();
+    pendingCatalogRequest = controller;
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(response.statusText);
+      const markup = await response.text();
+      if (controller.signal.aborted) return;
+
+      const page = new DOMParser().parseFromString(markup, 'text/html');
+      const results = page.querySelector('.results');
+      if (!results) throw new Error('Missing catalog results');
+      if (url.href !== location.href) {
+        if (panel.open) history.replaceState(history.state, '', url);
+        else history.pushState(null, '', url);
+      }
+      displayedUrl = location.href;
+      applied = new URLSearchParams(new FormData(results.querySelector('.results-sort')));
+      requested = new URLSearchParams(applied);
+      filters.elements.sort.value = applied.get('sort');
+      const restoreFocus = focus && document.activeElement === focus;
+      document.querySelector('.results').replaceWith(results);
+      if (restoreFocus) results.querySelector(focus.name === 'sort' ? '[name="sort"]' : '#results-title').focus();
+      initializeGalleryContent(results);
+      if (panel.open) updatePreview();
+      else restoreFilterControls(applied);
+    } catch {
+      if (!controller.signal.aborted) location.assign(url);
+    } finally {
+      if (pendingCatalogRequest === controller) pendingCatalogRequest = undefined;
+    }
   }
 
-  function appliedFilters() {
-    return new FormData(document.querySelector('.results-sort'));
+  function updateColorMode() {
+    matchMode.hidden = filters.querySelectorAll('[name="color"]:checked').length < 2;
+    if (matchMode.hidden) matchSelect.value = 'any';
+  }
+
+  function restoreFilterControls(values) {
+    filters.elements.year.value = values.get('year') ?? '';
+    matchSelect.value = values.get('match') ?? 'any';
+    const colors = new Set(values.getAll('color'));
+    for (const input of filters.querySelectorAll('[name="color"]')) {
+      input.checked = colors.has(input.value);
+    }
+    updateColorMode();
+  }
+
+  function applyPalette(query, palette) {
+    for (const name of ['year', 'color', 'match']) {
+      query.delete(name);
+      for (const value of palette.getAll(name)) query.append(name, value);
+    }
+  }
+
+  function applySearch() {
+    clearTimeout(searchTimer);
+    const query = new URLSearchParams(requested);
+    query.set('q', search.value.trim());
+    navigateCatalog(query);
   }
 
   function showPreview(count) {
@@ -123,7 +145,11 @@ if (filters) {
     pendingPreview?.abort();
     const controller = new AbortController();
     pendingPreview = controller;
-    const url = catalogUrl(draftSearch);
+    const query = new URLSearchParams(applied);
+    applyPalette(query, new FormData(filters));
+    if (resetDraftSearch) query.delete('q');
+    normalizeQuery(query);
+    const url = catalogUrl(query);
     url.pathname = '/catalog/count';
     previewButton.textContent = previewFallback;
     try {
@@ -137,21 +163,20 @@ if (filters) {
   }
 
   function openPanel() {
-    clearTimeout(searchTimer);
-    pendingCatalogRequest?.abort();
-    const applied = appliedFilters();
-    restoreFilterControls(applied);
-    draftSearch = applied.get('q') ?? '';
-    showPreview(document.querySelector('.results').dataset.matchedSets);
+    dialogBaseUrl = history.state.catalogFilters;
+    resetDraftSearch = false;
+    restoreFilterControls(requested);
     panel.append(filters);
     panel.showModal();
+    if (pendingCatalogRequest) updatePreview();
+    else showPreview(document.querySelector('.results').dataset.matchedSets);
   }
 
   function closePanel() {
     pendingPreview?.abort();
     panel.close();
     sidebar.insertBefore(filters, panel);
-    restoreFilterControls(appliedFilters());
+    restoreFilterControls(requested);
     openButton.focus();
   }
 
@@ -162,7 +187,7 @@ if (filters) {
     previewButton.parentElement.hidden = false;
 
     openButton.addEventListener('click', () => {
-      history.pushState({ catalogFilters: true }, '');
+      history.pushState({ catalogFilters: displayedUrl }, '');
       openPanel();
     });
     closeButton.addEventListener('click', () => history.back());
@@ -172,14 +197,14 @@ if (filters) {
     });
     resetButton.addEventListener('click', () => {
       restoreFilterControls(new FormData());
-      draftSearch = '';
+      resetDraftSearch = true;
       updatePreview();
     });
     filters.addEventListener('submit', (event) => {
       if (!panel.open) return;
       event.preventDefault();
-      if (submittedFilters) return;
-      submittedFilters = catalogUrl(draftSearch);
+      if (submittedDraft) return;
+      submittedDraft = { palette: new FormData(filters), clearSearch: resetDraftSearch };
       history.back();
     });
     desktop.addEventListener('change', () => {
@@ -190,61 +215,80 @@ if (filters) {
 
   search.addEventListener('input', (event) => {
     clearTimeout(searchTimer);
-    if (!event.isComposing) searchTimer = setTimeout(applyCatalogFilters, 250);
+    if (!event.isComposing) searchTimer = setTimeout(applySearch, 250);
   });
 
   search.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
-    applyCatalogFilters();
+    applySearch();
   });
 
   filters.addEventListener('change', (event) => {
-    if (event.target.name === 'color') {
-      matchMode.hidden = filters.querySelectorAll('[name="color"]:checked').length < 2;
-      if (matchMode.hidden) matchSelect.value = 'any';
-    }
+    if (event.target.name === 'color') updateColorMode();
     if (!['color', 'year', 'match'].includes(event.target.name)) return;
     if (panel.open) updatePreview();
-    else if (desktop.matches) applyCatalogFilters();
+    else if (desktop.matches) {
+      const query = new URLSearchParams(requested);
+      applyPalette(query, new FormData(filters));
+      navigateCatalog(query);
+    }
   });
 
   window.addEventListener('popstate', () => {
     if (panel.open && !history.state?.catalogFilters) {
       closePanel();
-      const url = submittedFilters;
-      submittedFilters = undefined;
-      if (url && location.href === displayedCatalogUrl) {
-        navigateCatalog(url, { syncFilters: true, focus: openButton });
+      const draft = submittedDraft;
+      submittedDraft = undefined;
+      if (location.href === dialogBaseUrl || location.href === displayedUrl) {
+        // The modal entry can receive newer results while it is open. Keep them on close.
+        if (location.href !== displayedUrl) history.replaceState(null, '', displayedUrl);
+        if (draft) {
+          const query = new URLSearchParams(requested);
+          applyPalette(query, draft.palette);
+          if (draft.clearSearch) {
+            clearTimeout(searchTimer);
+            search.value = '';
+            query.delete('q');
+          }
+          navigateCatalog(query, openButton);
+        }
         return;
       }
     }
-    if (history.state?.catalogFilters && !desktop.matches && location.href === displayedCatalogUrl) {
+    if (history.state?.catalogFilters && !desktop.matches && location.href === displayedUrl) {
       openPanel();
     }
-    if (location.href !== displayedCatalogUrl) {
+    if (location.href !== displayedUrl) {
       clearTimeout(searchTimer);
       pendingCatalogRequest?.abort();
       location.reload();
     }
   });
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-catalog-action]');
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const action = link.dataset.catalogAction;
+    const query = new URLSearchParams(requested);
+    if (action === 'q' || action === 'reset') {
+      clearTimeout(searchTimer);
+      search.value = '';
+    }
+    if (action === 'color') query.delete('color', link.dataset.color);
+    else if (action === 'reset') {
+      for (const name of ['q', 'year', 'color', 'match']) query.delete(name);
+    } else query.delete(action);
+    navigateCatalog(query, link);
+  });
+
+  document.addEventListener('change', (event) => {
+    const sort = event.target;
+    if (sort.name !== 'sort' || !sort.closest('.results-sort')) return;
+    const query = new URLSearchParams(requested);
+    query.set('sort', sort.value);
+    navigateCatalog(query, sort);
+  });
 }
-
-document.addEventListener('click', (event) => {
-  const link = event.target.closest('[data-catalog-action]');
-  if (!link || event.defaultPrevented || event.button !== 0 ||
-      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  event.preventDefault();
-  navigateCatalog(new URL(link.href), { syncFilters: true, focus: link });
-});
-
-document.addEventListener('change', (event) => {
-  const sort = event.target;
-  const form = sort.closest('.results-sort');
-  if (!form) return;
-  const query = new URLSearchParams(new FormData(form));
-  if (sort.value === 'new') query.delete('sort');
-  const url = new URL(form.action);
-  url.search = query;
-  navigateCatalog(url, { focus: sort });
-});

@@ -214,13 +214,27 @@ fn valid_date(date: &str, year: Option<u16>) -> bool {
     year == Some(y) && y > 0 && (1..=days).contains(&day)
 }
 
-#[derive(Clone, Default)]
+const DEFAULT_SORT: &str = "new";
+
+#[derive(Clone)]
 pub struct Filters {
     pub search: String,
     pub year: Option<u16>,
     pub colors: BTreeSet<String>,
-    pub all_colors: bool,
+    all_colors: bool,
     pub sort: String,
+}
+
+impl Default for Filters {
+    fn default() -> Self {
+        Self {
+            search: String::new(),
+            year: None,
+            colors: BTreeSet::new(),
+            all_colors: false,
+            sort: DEFAULT_SORT.into(),
+        }
+    }
 }
 
 impl Filters {
@@ -228,11 +242,12 @@ impl Filters {
         self.colors.contains(color)
     }
 
+    pub fn all_colors(&self) -> bool {
+        self.all_colors && self.colors.len() >= 2
+    }
+
     pub fn from_query(query: &str) -> Self {
-        let mut filters = Self {
-            sort: "new".into(),
-            ..Self::default()
-        };
+        let mut filters = Self::default();
         for (key, value) in form_urlencoded::parse(query.as_bytes()) {
             match key.as_ref() {
                 "q" => filters.search = value.trim().to_owned(),
@@ -241,13 +256,12 @@ impl Filters {
                     filters.colors.insert(value.into_owned());
                 }
                 "match" => filters.all_colors = value == "all",
-                "sort" if matches!(value.as_ref(), "new" | "old" | "az" | "za") => {
+                "sort" if matches!(value.as_ref(), DEFAULT_SORT | "old" | "az" | "za") => {
                     filters.sort = value.into_owned();
                 }
                 _ => {}
             }
         }
-        filters.all_colors &= filters.colors.len() >= 2;
         filters
     }
 
@@ -262,10 +276,10 @@ impl Filters {
         for color in &self.colors {
             query.append_pair("color", color);
         }
-        if self.all_colors {
+        if self.all_colors() {
             query.append_pair("match", "all");
         }
-        if self.sort != "new" {
+        if self.sort != DEFAULT_SORT {
             query.append_pair("sort", &self.sort);
         }
         query.finish()
@@ -283,7 +297,7 @@ impl Filters {
         words.split_whitespace().all(|word| names.contains(word))
             && self.year.is_none_or(|year| round.year == Some(year))
             && (self.colors.is_empty()
-                || if self.all_colors {
+                || if self.all_colors() {
                     self.colors.iter().all(has_color)
                 } else {
                     self.colors.iter().any(has_color)
