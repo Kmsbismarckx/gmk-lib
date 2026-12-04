@@ -1,0 +1,6 @@
+/target/
+
+# Local catalog data
+/data/*.sqlite3
+/data/*.sqlite3-*
+/data/sets/

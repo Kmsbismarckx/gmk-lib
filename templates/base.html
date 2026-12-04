@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{ labels["lang"] }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>{% block title %}{{ labels["brand"] }}{% endblock %}</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/gallery.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="shell mast-inner">
+      <a class="brand" href="/"><span class="brand-key" aria-hidden="true">G</span>{{ labels["brand"] }}</a>
+      <div class="mast-actions">
+        <a class="mast-link" href="/">{{ labels["catalog"] }}</a>
+        <label class="theme-control" hidden>{{ labels["theme"] }}
+          <select id="theme-select">
+            <option value="light">{{ labels["theme_light"] }}</option>
+            <option value="dark">{{ labels["theme_dark"] }}</option>
+            <option value="dracula">{{ labels["theme_dracula"] }}</option>
+            <option value="tokyo-night">{{ labels["theme_tokyo_night"] }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </header>
+  {% block content %}{% endblock %}
+</body>
+</html>
