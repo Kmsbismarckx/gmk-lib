@@ -11,8 +11,12 @@
         <label class="field catalog-search">{{ labels["search"] }}
           <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
         </label>
+        <button type="button" class="quiet" data-mobile-filters aria-haspopup="dialog" hidden>{{ labels["filters"] }}</button>
         <form id="catalog-filters" class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
-          <div class="filter-heading"><h2>{{ labels["filters"] }}</h2></div>
+          <div class="filter-heading">
+            <h2 id="filter-title">{{ labels["filters"] }}</h2>
+            <button type="button" class="quiet" data-close-filters aria-label="{{ labels["close_filters"] }}" hidden>×</button>
+          </div>
           <fieldset>
             <legend>{{ labels["colors"] }}</legend>
             <div class="color-picks">
@@ -42,9 +46,14 @@
           </label>
           <input type="hidden" name="sort" value="{{ filters.sort }}">
           <button class="primary" type="submit">{{ labels["apply"] }}</button>
+          <div class="filter-actions" hidden>
+            <button type="button" class="quiet" data-reset-draft>{{ labels["reset"] }}</button>
+            <button type="submit" class="primary" data-filter-preview data-label="{{ labels["show_sets"] }}">{{ labels["show_results"] }}</button>
+          </div>
         </form>
+        <dialog class="filter-dialog" aria-labelledby="filter-title"></dialog>
       </div>
-      <section class="results" aria-labelledby="results-title">
+      <section class="results" aria-labelledby="results-title" data-matched-sets="{{ matched }}">
         <header class="results-head">
           <div><h2 id="results-title" tabindex="-1">{{ labels["sets"] }}</h2><p role="status">{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
           <button type="button" class="quiet" data-share data-copied="{{ labels["copied"] }}" hidden>{{ labels["share"] }}</button>

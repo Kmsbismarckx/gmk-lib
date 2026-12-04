@@ -58,17 +58,8 @@ async function navigateCatalog(url, { syncFilters = false, focus } = {}) {
     const restoreFocus = focus && document.activeElement === focus;
     filters.elements.sort.value = results.querySelector('[name="sort"]').value;
     if (syncFilters) {
-      for (const name of ['q', 'year', 'match']) {
-        const selector = `[name="${name}"]`;
-        document.querySelector(selector).value = page.querySelector(selector).value;
-      }
-      const selectedColors = new Set(
-        Array.from(page.querySelectorAll('.filters [name="color"]:checked'), (input) => input.value)
-      );
-      for (const input of filters.querySelectorAll('[name="color"]')) {
-        input.checked = selectedColors.has(input.value);
-      }
-      filters.querySelector('[data-color-mode]').hidden = selectedColors.size < 2;
+      filters.elements.q.value = page.querySelector('.catalog-search input').value;
+      restoreFilterControls(new FormData(results.querySelector('.results-sort')));
     }
     document.querySelector('.results').replaceWith(results);
     if (restoreFocus) results.querySelector(syncFilters ? '#results-title' : '[name="sort"]').focus();
@@ -78,22 +69,123 @@ async function navigateCatalog(url, { syncFilters = false, focus } = {}) {
   }
 }
 
+function restoreFilterControls(values) {
+  filters.elements.year.value = values.get('year') ?? '';
+  filters.elements.match.value = values.get('match') ?? 'any';
+  const colors = new Set(values.getAll('color'));
+  for (const input of filters.querySelectorAll('[name="color"]')) {
+    input.checked = colors.has(input.value);
+  }
+  filters.querySelector('[data-color-mode]').hidden = colors.size < 2;
+}
+
 if (filters) {
+  const sidebar = filters.parentElement;
   const search = filters.elements.namedItem('q');
   const matchMode = filters.querySelector('[data-color-mode]');
   const matchSelect = matchMode.querySelector('select');
+  const openButton = sidebar.querySelector('[data-mobile-filters]');
+  const panel = sidebar.querySelector('.filter-dialog');
+  const closeButton = filters.querySelector('[data-close-filters]');
+  const resetButton = filters.querySelector('[data-reset-draft]');
+  const previewButton = filters.querySelector('[data-filter-preview]');
+  const previewFallback = previewButton.textContent;
+  let draftSearch;
+  let pendingPreview;
+  let submittedFilters;
 
-  function applyCatalogFilters() {
-    clearTimeout(searchTimer);
+  function catalogUrl(searchValue) {
     const query = new URLSearchParams(new FormData(filters));
-    query.set('q', search.value.trim());
+    query.set('q', searchValue);
     for (const [name, defaultValue] of [['q', ''], ['year', ''], ['match', 'any'], ['sort', 'new']]) {
       if (query.get(name) === defaultValue) query.delete(name);
     }
 
     const url = new URL(filters.action);
     url.search = query;
-    navigateCatalog(url);
+    return url;
+  }
+
+  function applyCatalogFilters() {
+    clearTimeout(searchTimer);
+    navigateCatalog(catalogUrl(search.value.trim()));
+  }
+
+  function appliedFilters() {
+    return new FormData(document.querySelector('.results-sort'));
+  }
+
+  function showPreview(count) {
+    previewButton.textContent = previewButton.dataset.label.replace('{count}', count);
+  }
+
+  async function updatePreview() {
+    pendingPreview?.abort();
+    const controller = new AbortController();
+    pendingPreview = controller;
+    const url = catalogUrl(draftSearch);
+    url.pathname = '/catalog/count';
+    previewButton.textContent = previewFallback;
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return;
+      const count = await response.json();
+      if (!controller.signal.aborted) showPreview(count);
+    } catch {
+      // The form can still be submitted when the preview request fails.
+    }
+  }
+
+  function openPanel() {
+    clearTimeout(searchTimer);
+    pendingCatalogRequest?.abort();
+    const applied = appliedFilters();
+    restoreFilterControls(applied);
+    draftSearch = applied.get('q') ?? '';
+    showPreview(document.querySelector('.results').dataset.matchedSets);
+    panel.append(filters);
+    panel.showModal();
+  }
+
+  function closePanel() {
+    pendingPreview?.abort();
+    panel.close();
+    sidebar.insertBefore(filters, panel);
+    restoreFilterControls(appliedFilters());
+    openButton.focus();
+  }
+
+  if (typeof panel.showModal === 'function') {
+    sidebar.dataset.mobilePanel = '';
+    openButton.hidden = false;
+    closeButton.hidden = false;
+    previewButton.parentElement.hidden = false;
+
+    openButton.addEventListener('click', () => {
+      history.pushState({ catalogFilters: true }, '');
+      openPanel();
+    });
+    closeButton.addEventListener('click', () => history.back());
+    panel.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      history.back();
+    });
+    resetButton.addEventListener('click', () => {
+      restoreFilterControls(new FormData());
+      draftSearch = '';
+      updatePreview();
+    });
+    filters.addEventListener('submit', (event) => {
+      if (!panel.open) return;
+      event.preventDefault();
+      if (submittedFilters) return;
+      submittedFilters = catalogUrl(draftSearch);
+      history.back();
+    });
+    desktop.addEventListener('change', () => {
+      if (desktop.matches && panel.open) history.back();
+    });
+    if (history.state?.catalogFilters && !desktop.matches) openPanel();
   }
 
   search.addEventListener('input', (event) => {
@@ -112,12 +204,24 @@ if (filters) {
       matchMode.hidden = filters.querySelectorAll('[name="color"]:checked').length < 2;
       if (matchMode.hidden) matchSelect.value = 'any';
     }
-    if (desktop.matches && ['color', 'year', 'match'].includes(event.target.name)) {
-      applyCatalogFilters();
-    }
+    if (!['color', 'year', 'match'].includes(event.target.name)) return;
+    if (panel.open) updatePreview();
+    else if (desktop.matches) applyCatalogFilters();
   });
 
   window.addEventListener('popstate', () => {
+    if (panel.open && !history.state?.catalogFilters) {
+      closePanel();
+      const url = submittedFilters;
+      submittedFilters = undefined;
+      if (url && location.href === displayedCatalogUrl) {
+        navigateCatalog(url, { syncFilters: true, focus: openButton });
+        return;
+      }
+    }
+    if (history.state?.catalogFilters && !desktop.matches && location.href === displayedCatalogUrl) {
+      openPanel();
+    }
     if (location.href !== displayedCatalogUrl) {
       clearTimeout(searchTimer);
       pendingCatalogRequest?.abort();

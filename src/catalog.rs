@@ -271,6 +271,36 @@ impl Filters {
         query.finish()
     }
 
+    fn matches_round(&self, set: &Set, round: &Round, words: &str) -> bool {
+        let names = format!(
+            "{} {} {}",
+            set.name,
+            round.designer,
+            round.aliases.join(" ")
+        )
+        .to_lowercase();
+        let has_color = |color: &String| round.palette.iter().any(|swatch| &swatch.color == color);
+        words.split_whitespace().all(|word| names.contains(word))
+            && self.year.is_none_or(|year| round.year == Some(year))
+            && (self.colors.is_empty()
+                || if self.all_colors {
+                    self.colors.iter().all(has_color)
+                } else {
+                    self.colors.iter().any(has_color)
+                })
+    }
+
+    pub fn count(&self, sets: &[Set]) -> usize {
+        let words = self.search.to_lowercase();
+        sets.iter()
+            .filter(|set| {
+                set.rounds
+                    .iter()
+                    .any(|round| self.matches_round(set, round, &words))
+            })
+            .count()
+    }
+
     pub fn apply<'a>(&self, sets: &'a [Set]) -> Vec<Match<'a>> {
         let words = self.search.to_lowercase();
         let mut matches: Vec<_> = sets
@@ -279,26 +309,7 @@ impl Filters {
                 let rounds: Vec<_> = set
                     .rounds
                     .iter()
-                    .filter(|round| {
-                        let names = format!(
-                            "{} {} {}",
-                            set.name,
-                            round.designer,
-                            round.aliases.join(" ")
-                        )
-                        .to_lowercase();
-                        let has_color = |color: &String| {
-                            round.palette.iter().any(|swatch| &swatch.color == color)
-                        };
-                        words.split_whitespace().all(|word| names.contains(word))
-                            && self.year.is_none_or(|year| round.year == Some(year))
-                            && (self.colors.is_empty()
-                                || if self.all_colors {
-                                    self.colors.iter().all(has_color)
-                                } else {
-                                    self.colors.iter().any(has_color)
-                                })
-                    })
+                    .filter(|round| self.matches_round(set, round, &words))
                     .collect();
                 let shown = rounds.iter().copied().min_by(|a, b| latest(a, b))?;
                 Some(Match { set, shown, rounds })

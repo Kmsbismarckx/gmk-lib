@@ -8,7 +8,7 @@ use std::{
 
 use askama::Template;
 use axum::{
-    Router,
+    Json, Router,
     extract::{Path, RawQuery, State},
     http::{StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -111,6 +111,11 @@ fn gallery_url(query: &str) -> String {
     } else {
         format!("/?{query}")
     }
+}
+
+async fn gallery_count(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Json<usize> {
+    let filters = Filters::from_query(raw.as_deref().unwrap_or_default());
+    Json(filters.count(&app.sets))
 }
 
 async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Response {
@@ -309,6 +314,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Arc::new(App { sets, labels });
     let router = Router::new()
         .route("/", get(gallery))
+        .route("/catalog/count", get(gallery_count))
         .route("/sets/{id}", get(set_page))
         .route("/sets/{id}/{round}", get(round_page))
         .route(

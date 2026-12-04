@@ -111,6 +111,8 @@ h1 { font-size: clamp(2.4rem, 6vw, 5.4rem); line-height: .98; letter-spacing: -.
 .catalog-sidebar, .filters, .round-info { display: grid; gap: 14px; }
 .catalog-sidebar, .round-info { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
 .filter-heading, .results-head, .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-mobile-filters], [data-close-filters], .filter-actions { display: none; }
+.filter-dialog { border: 0; }
 .filter-heading h2, .round-info h2 { font-size: 1.05rem; }
 .reset-filters { color: var(--accent); font-weight: 650; font-size: .875rem; text-underline-offset: 3px; }
 .field[hidden] { display: none; }
@@ -187,7 +189,36 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
   .catalog, .detail-layout { grid-template-columns: 1fr; gap: 18px; }
   .detail-layout .round-info { grid-row: 1; }
   .catalog-sidebar { padding: 0; border: 0; background: none; }
-  .catalog-search { order: 1; }
+  .catalog-sidebar[data-mobile-panel] > .filters { display: none; }
+  .catalog-sidebar[data-mobile-panel] > [data-mobile-filters] { display: block; justify-self: start; }
+  .filter-dialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    margin: 0;
+    padding: 0;
+    overscroll-behavior: contain;
+    border-radius: 15px 15px 0 0;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .filter-dialog::backdrop { background: rgb(0 0 0 / 50%); }
+  body:has(.filter-dialog[open]) { overflow: hidden; }
+  .filter-dialog .filters { border: 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .filter-dialog [data-close-filters] { display: inline-block; font-size: 1.15rem; }
+  .filter-dialog .filters > .primary { display: none; }
+  .filter-dialog .filter-actions {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    grid-column: 1 / -1;
+    gap: 8px;
+    padding-block: 8px;
+    background: var(--surface);
+  }
+  .filter-actions .primary { flex: 1; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
   .filters fieldset, .filter-heading, .filters .primary { grid-column: 1 / -1; }
 }
