@@ -4,7 +4,7 @@ Run these commands from the repository root with Rust and the SQLite CLI (`sqlit
 
 ## Prepare and validate an update
 
-Use the absolute path configured as `GMK_DB_PATH` for `live`. If the server uses the repository default, set `live="$PWD/data/catalog.sqlite3"` instead.
+Use the absolute path configured as `GMK_DB_PATH` for `live`. If the server uses the repository default, set `live="$PWD/data/catalog.sqlite3"` instead. If the configured path is a symlink, the release tool uses `realpath` to replace its target and keeps the symlink in place.
 
 ```sh
 live="$HOME/gmk-library/catalog.sqlite3"
@@ -39,7 +39,7 @@ sh scripts/catalog-release.sh "$server" update "$live" "$candidate" "$backups"
 
 The tool stages and validates the candidate, then creates and validates a separate SQLite backup of the current live database. Record the printed backup path. The tool installs the new file with a rename on the live file's filesystem. It refuses to replace a live database with a `-wal`, `-shm`, or `-journal` sidecar. Close SQLite clients and have SQLite finish any checkpoint or recovery before retrying. Keep sidecars with the database until SQLite resolves them.
 
-On failure before installation, the previous live file stays in place. If a backup path was printed, that backup is available. If interrupted and unsure whether installation completed, validate `"$live"` and inspect the affected records before restarting. An interrupted tool can leave a `<live>.release-lock` directory. Once you confirm that the tool is no longer running, remove that exact directory before retrying.
+On failure before installation, the previous live file stays in place. If a backup path was printed, that backup is available. If interrupted and unsure whether installation completed, validate `"$live"` and inspect the affected records before restarting. An interrupted tool can leave a lock directory at the resolved database path with a `.release-lock` suffix. Once you confirm that the tool is no longer running, remove that exact directory before retrying.
 
 After installation, restart GMK Library using its usual start command and the same `GMK_DB_PATH`. The process reads the catalog at startup, so a running process continues serving its old catalog until restarted. Check the home page and affected set or round pages after restart. If startup or the page check fails, restore the recorded backup.
 
@@ -56,4 +56,4 @@ The tool validates a staged copy and installs it at the live path. It leaves the
 
 ## Rehearse on demo data
 
-With `curl` installed, run `sh tests/catalog-workflow.sh` from the repository root. The rehearsal uses only temporary demo databases. It validates a candidate, installs it while the old server stays up, verifies the change after restart, rejects a bad update, and restores and serves the original catalog.
+With `curl` and `realpath` installed, run `sh tests/catalog-workflow.sh` from the repository root. The rehearsal uses temporary databases. It snapshots a demo catalog, applies a transactional SQL file, validates the candidate, installs it through a symlink while the old server stays up, and verifies the change after restart. It also checks that a bad update and a restore with a live SQLite sidecar leave the live catalog intact, restores the original catalog, and verifies that a schema-only database can be backed up during an update.

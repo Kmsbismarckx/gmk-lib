@@ -32,28 +32,27 @@ pub struct Swatch {
     pub hex: String,
 }
 
+enum LoadMode {
+    Startup,
+    Validation,
+}
+
 pub fn load(path: &Path) -> Result<Vec<Set>, Box<dyn std::error::Error>> {
-    load_catalog(path, false)
+    load_catalog(path, LoadMode::Startup)
 }
 
 pub fn validate(path: &Path) -> Result<(usize, usize), Box<dyn std::error::Error>> {
-    let sets = load_catalog(path, true)?;
-    if sets.is_empty() {
-        return Err(io::Error::other("Catalog contains no sets").into());
-    }
+    let sets = load_catalog(path, LoadMode::Validation)?;
     Ok((sets.len(), sets.iter().map(|set| set.rounds.len()).sum()))
 }
 
-fn load_catalog(
-    path: &Path,
-    check_integrity: bool,
-) -> Result<Vec<Set>, Box<dyn std::error::Error>> {
+fn load_catalog(path: &Path, mode: LoadMode) -> Result<Vec<Set>, Box<dyn std::error::Error>> {
     let mut connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|error| {
             io::Error::other(format!("Cannot open catalog {}: {error}", path.display()))
         })?;
     let transaction = connection.transaction()?;
-    if check_integrity {
+    if matches!(mode, LoadMode::Validation) {
         let integrity: String =
             transaction.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
         if integrity != "ok" {

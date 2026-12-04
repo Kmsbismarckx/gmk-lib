@@ -30,7 +30,9 @@ live=$(absolute_path "$3")
 source_db=$(absolute_path "$4")
 [ -x "$server" ] || fail "Server binary is not executable: $server"
 [ -f "$source_db" ] || fail "SQLite source is not a regular file: $source_db"
-[ ! -L "$live" ] || fail "Use the live database path directly: $live"
+if [ -L "$live" ]; then
+    live=$(realpath "$live") || fail "Cannot resolve live database symlink: $3"
+fi
 if [ "$action" = update ] || [ -e "$live" ]; then
     [ -f "$live" ] || fail "Live database is not a regular file: $live"
 fi
@@ -72,8 +74,9 @@ if [ "$action" = update ]; then
     snapshot "$live" "$backup_stage/.staging"
     mv "$backup_stage/.staging/catalog.sqlite3" "$backup_stage/catalog.sqlite3"
     rmdir "$backup_stage/.staging"
-    printf 'Backup saved at %s/catalog.sqlite3\n' "$backup_stage"
+    backup="$backup_stage/catalog.sqlite3"
     backup_stage=
+    printf 'Backup saved at %s\n' "$backup"
 fi
 
 check_live_sidecars
