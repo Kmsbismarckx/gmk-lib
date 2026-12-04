@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ labels["title"] }} · {{ labels["brand"] }}{% endblock %}
+{% block content %}
+  <main class="shell">
+    <section class="hero">
+      <h1>{{ labels["title"] }}</h1>
+      <p>{{ labels["intro"] }}</p>
+    </section>
+    <div class="catalog">
+      <form class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
+        <div class="filter-heading"><h2>{{ labels["filters"] }}</h2><a href="/">{{ labels["reset"] }}</a></div>
+        <label class="field">{{ labels["search"] }}
+          <input type="search" name="q" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
+        </label>
+        <label class="field">{{ labels["year"] }}
+          <select name="year">
+            <option value="">{{ labels["all_years"] }}</option>
+            {% for year in years %}
+            <option value="{{ year }}"{% if filters.year.as_ref() == Some(year) %} selected{% endif %}>{{ year }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <fieldset>
+          <legend>{{ labels["colors"] }}</legend>
+          <div class="color-picks">
+            {% for color in colors %}
+            <label class="pick">
+              <input type="checkbox" name="color" value="{{ color }}"{% if filters.includes_color(color) %} checked{% endif %}>
+              <span class="filter-swatch" data-color="{{ color }}" aria-hidden="true"></span>
+              <span>{{ labels[*color] }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <label class="field">{{ labels["color_mode"] }}
+          <select name="match">
+            <option value="any"{% if !filters.all_colors %} selected{% endif %}>{{ labels["any"] }}</option>
+            <option value="all"{% if filters.all_colors %} selected{% endif %}>{{ labels["all"] }}</option>
+          </select>
+        </label>
+        <label class="field">{{ labels["sort"] }}
+          <select name="sort">
+            {% for option in ["new", "old", "az", "za"] %}
+            <option value="{{ option }}"{% if filters.sort == *option %} selected{% endif %}>{{ labels[*option] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="primary" type="submit">{{ labels["apply"] }}</button>
+      </form>
+      <section class="results" aria-labelledby="results-title">
+        <header class="results-head">
+          <div><h2 id="results-title">{{ labels["sets"] }}</h2><p>{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>
+          <button type="button" class="quiet" data-share data-copied="{{ labels["copied"] }}" hidden>{{ labels["share"] }}</button>
+        </header>
+        {% if cards.is_empty() %}
+          <div class="empty"><p>{{ labels["empty"] }}</p><a href="/">{{ labels["reset"] }}</a></div>
+        {% else %}
+        <div class="gallery">
+          {% for card in cards %}
+          <article class="card" data-set="{{ card.name }}" data-round="{{ card.selected.number }}">
+            <a class="card-main" href="{{ card.href }}">
+              <div class="art">
+                <div class="placeholder"><strong>{{ card.name }} · R{{ card.selected.number }}</strong><span>{{ labels["image_pending"] }}</span></div>
+                {% if let Some(image) = card.image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async">{% endif %}
+              </div>
+              <div class="card-title"><h3>{{ card.name }}</h3>
+                <span class="swatches">
+                  {% for swatch in card.selected.palette %}
+                  <span class="swatch" role="img" aria-label="{{ labels[swatch.color.as_str()] }}" title="{{ labels[swatch.color.as_str()] }}" style="--swatch:{{ swatch.hex }}"></span>
+                  {% endfor %}
+                </span>
+              </div>
+            </a>
+            <nav class="rounds" aria-label="{{ labels["rounds"] }} · {{ card.name }}">
+              {% for round in card.rounds %}
+              <a class="round{% if round.active %} match{% endif %}" href="{{ round.href }}"{% if round.active %} data-matched{% endif %}>R{{ round.number }}</a>
+              {% endfor %}
+            </nav>
+          </article>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if pages > 1 %}
+        <nav class="pagination" aria-label="{{ labels["pagination"] }}">
+          {% if let Some(url) = previous %}<a class="quiet" href="{{ url }}" rel="prev">{{ labels["previous"] }}</a>{% endif %}
+          <span>{{ labels["page"] }} {{ page }} / {{ pages }}</span>
+          {% if let Some(url) = next %}<a class="quiet" href="{{ url }}" rel="next">{{ labels["next"] }}</a>{% endif %}
+        </nav>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+{% endblock %}

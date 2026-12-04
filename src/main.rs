@@ -1,0 +1,305 @@
+mod catalog;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path as FsPath,
+    sync::Arc,
+};
+
+use askama::Template;
+use axum::{
+    Router,
+    extract::{Path, RawQuery, State},
+    http::{StatusCode, header},
+    response::{Html, IntoResponse, Response},
+    routing::get,
+};
+use catalog::{Filters, Round, Set};
+
+type Labels = BTreeMap<String, String>;
+
+struct App {
+    sets: Vec<Set>,
+    labels: Labels,
+}
+
+#[derive(Template)]
+#[template(path = "gallery.html")]
+struct Gallery<'a> {
+    labels: &'a Labels,
+    filters: Filters,
+    years: Vec<u16>,
+    colors: Vec<&'a str>,
+    cards: Vec<Card<'a>>,
+    total: usize,
+    matched: usize,
+    page: usize,
+    pages: usize,
+    previous: Option<String>,
+    next: Option<String>,
+}
+
+struct Card<'a> {
+    name: &'a str,
+    image: Option<&'a str>,
+    selected: &'a Round,
+    href: String,
+    rounds: Vec<RoundLink>,
+}
+
+struct RoundLink {
+    number: u16,
+    active: bool,
+    href: String,
+}
+
+fn round_link(set: &Set, round: &Round, query: &str) -> String {
+    let path = format!("/sets/{}/{}", set.id, round.id);
+    if query.is_empty() {
+        path
+    } else {
+        let encoded = form_urlencoded::Serializer::new(String::new())
+            .append_pair("from", query)
+            .finish();
+        format!("{path}?{encoded}")
+    }
+}
+
+fn round_links(set: &Set, query: &str, active: impl Fn(&Round) -> bool) -> Vec<RoundLink> {
+    let mut rounds: Vec<_> = set.rounds.iter().collect();
+    rounds.sort_by_key(|round| round.number);
+    rounds
+        .into_iter()
+        .map(|round| RoundLink {
+            number: round.number,
+            active: active(round),
+            href: round_link(set, round, query),
+        })
+        .collect()
+}
+
+const PAGE_SIZE: usize = 24;
+
+fn requested_page(query: &str) -> usize {
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "page")
+        .and_then(|(_, value)| value.parse().ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+fn page_query(filters: &Filters, page: usize) -> String {
+    let query = filters.to_query();
+    if page <= 1 {
+        return query;
+    }
+    form_urlencoded::Serializer::new(query)
+        .append_pair("page", &page.to_string())
+        .finish()
+}
+
+fn gallery_url(query: &str) -> String {
+    if query.is_empty() {
+        "/".into()
+    } else {
+        format!("/?{query}")
+    }
+}
+
+async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Response {
+    let raw = raw.as_deref().unwrap_or_default();
+    let filters = Filters::from_query(raw);
+    let matches = filters.apply(&app.sets);
+    let matched = matches.len();
+    let pages = matched.div_ceil(PAGE_SIZE).max(1);
+    let page = requested_page(raw).min(pages);
+    let query = page_query(&filters, page);
+    let previous = (page > 1).then(|| gallery_url(&page_query(&filters, page - 1)));
+    let next = (page < pages).then(|| gallery_url(&page_query(&filters, page + 1)));
+    let years: BTreeSet<_> = app
+        .sets
+        .iter()
+        .flat_map(|set| &set.rounds)
+        .filter_map(|round| round.year)
+        .collect();
+    let colors: BTreeSet<_> = app
+        .sets
+        .iter()
+        .flat_map(|set| &set.rounds)
+        .flat_map(|round| &round.palette)
+        .map(|swatch| swatch.color.as_str())
+        .collect();
+    let cards = matches
+        .into_iter()
+        .skip((page - 1) * PAGE_SIZE)
+        .take(PAGE_SIZE)
+        .map(|entry| Card {
+            name: &entry.set.name,
+            image: entry.shown.images.first().map(String::as_str),
+            selected: entry.shown,
+            href: round_link(entry.set, entry.shown, &query),
+            rounds: round_links(entry.set, &query, |round| {
+                entry.rounds.iter().any(|matched| matched.id == round.id)
+            }),
+        })
+        .collect();
+    render(Gallery {
+        labels: &app.labels,
+        filters,
+        cards,
+        years: years.into_iter().rev().collect(),
+        colors: colors.into_iter().collect(),
+        total: app.sets.len(),
+        matched,
+        page,
+        pages,
+        previous,
+        next,
+    })
+}
+
+#[derive(Template)]
+#[template(path = "detail.html")]
+struct Detail<'a> {
+    labels: &'a Labels,
+    set: &'a Set,
+    selected: &'a Round,
+    rounds: Vec<RoundLink>,
+    back: String,
+    overview: String,
+    kit_links: Vec<KitLink<'a>>,
+    kit: Option<&'a catalog::Kit>,
+    images: &'a [String],
+}
+
+struct KitLink<'a> {
+    name: &'a str,
+    href: String,
+    active: bool,
+}
+
+async fn set_page(
+    State(app): State<Arc<App>>,
+    Path(id): Path<String>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    detail(&app, &id, None, raw.as_deref().unwrap_or_default())
+}
+
+async fn round_page(
+    State(app): State<Arc<App>>,
+    Path((id, round)): Path<(String, String)>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    detail(&app, &id, Some(&round), raw.as_deref().unwrap_or_default())
+}
+
+fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
+    let Some(set) = app.sets.iter().find(|set| set.id == id) else {
+        return (StatusCode::NOT_FOUND, app.labels["not_found"].clone()).into_response();
+    };
+    let selected = match round {
+        Some(id) => set.rounds.iter().find(|round| round.id == id),
+        None => set.rounds.iter().min_by(|a, b| catalog::latest(a, b)),
+    };
+    let Some(selected) = selected else {
+        return (StatusCode::NOT_FOUND, app.labels["not_found"].clone()).into_response();
+    };
+    let from = form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "from")
+        .map(|(_, value)| page_query(&Filters::from_query(&value), requested_page(&value)))
+        .unwrap_or_default();
+    let back = gallery_url(&from);
+    let kit_position = form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "kit")
+        .and_then(|(_, value)| value.parse::<i64>().ok());
+    let kit =
+        kit_position.and_then(|position| selected.kits.iter().find(|kit| kit.position == position));
+    let overview = round_link(set, selected, &from);
+    let delimiter = if from.is_empty() { '?' } else { '&' };
+    let kit_links = selected
+        .kits
+        .iter()
+        .map(|option| KitLink {
+            name: &option.name,
+            href: format!("{overview}{delimiter}kit={}", option.position),
+            active: kit_position == Some(option.position),
+        })
+        .collect();
+    let images = kit.map_or(selected.images.as_slice(), |kit| kit.images.as_slice());
+    render(Detail {
+        labels: &app.labels,
+        set,
+        selected,
+        back,
+        rounds: round_links(set, &from, |round| round.id == selected.id),
+        overview,
+        kit_links,
+        kit,
+        images,
+    })
+}
+
+fn render(template: impl Template) -> Response {
+    match template.render() {
+        Ok(markup) => Html(markup).into_response(),
+        Err(error) => {
+            eprintln!("{error}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let db_path = std::env::var_os("GMK_DB_PATH").unwrap_or_else(|| "data/catalog.sqlite3".into());
+    let sets = catalog::load(FsPath::new(&db_path))?;
+    let mut labels: Labels = serde_json::from_str(include_str!("../locales/en.json"))?;
+    for swatch in sets
+        .iter()
+        .flat_map(|set| &set.rounds)
+        .flat_map(|round| &round.palette)
+    {
+        labels
+            .entry(swatch.color.clone())
+            .or_insert_with(|| swatch.color.replace('-', " "));
+    }
+    let app = Arc::new(App { sets, labels });
+    let router = Router::new()
+        .route("/", get(gallery))
+        .route("/sets/{id}", get(set_page))
+        .route("/sets/{id}/{round}", get(round_page))
+        .route(
+            "/style.css",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+                    include_str!("../static/style.css"),
+                )
+            }),
+        )
+        .route(
+            "/gallery.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/gallery.js"),
+                )
+            }),
+        )
+        .route(
+            "/theme.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/theme.js"),
+                )
+            }),
+        )
+        .with_state(app);
+    let bind = std::env::var("GMK_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into());
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    println!("GMK Library · http://{}", listener.local_addr()?);
+    axum::serve(listener, router).await?;
+    Ok(())
+}
