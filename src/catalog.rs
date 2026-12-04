@@ -214,7 +214,7 @@ fn valid_date(date: &str, year: Option<u16>) -> bool {
     year == Some(y) && y > 0 && (1..=days).contains(&day)
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Filters {
     pub search: String,
     pub year: Option<u16>,

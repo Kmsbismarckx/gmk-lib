@@ -112,7 +112,7 @@ h1 { font-size: clamp(2.4rem, 6vw, 5.4rem); line-height: .98; letter-spacing: -.
 .catalog-sidebar, .round-info { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
 .filter-heading, .results-head, .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .filter-heading h2, .round-info h2 { font-size: 1.05rem; }
-.filter-heading a, .empty a { color: var(--accent); font-weight: 650; font-size: .875rem; text-underline-offset: 3px; }
+.reset-filters { color: var(--accent); font-weight: 650; font-size: .875rem; text-underline-offset: 3px; }
 .field[hidden] { display: none; }
 .field { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
 input[type=search], select { min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); min-height: 42px; }
@@ -139,6 +139,14 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 .results-head { margin: 0 0 14px; }
 .results-head h2 { font-size: 1.4rem; line-height: 1.15; }
 .results-head p, .placeholder span { font-size: .875rem; color: var(--muted); }
+.results-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 12px 16px; margin-bottom: 14px; }
+.active-filters { display: flex; flex: 1 1 230px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.active-filter { display: inline-flex; gap: 6px; align-items: center; max-width: 100%; padding: 5px 9px; border: 1px solid var(--selected-line); border-radius: 20px; background: var(--selected); color: var(--ink); font-size: .875rem; text-decoration: none; }
+.active-filter > span:first-child { overflow-wrap: anywhere; }
+.active-filter:hover { border-color: var(--accent); }
+.active-mode { color: var(--muted); font-size: .875rem; }
+.reset-filters { padding: 5px; }
+.results-sort { display: flex; align-items: end; gap: 8px; }
 .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
 .card { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 7px; }
 .card:focus-within, .card:hover { border-color: var(--card-hover); }
@@ -158,7 +166,6 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; color: var(--muted); font-size: .875rem; }
 .pagination a { display: inline-flex; align-items: center; text-decoration: none; }
 .empty { padding: 30px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; }
-.empty a { display: inline-block; margin-top: 8px; }
 .detail { padding-block: 28px 48px; }
 .detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin: 18px 0 22px; }
 .detail-head .round { min-height: 44px; min-width: 48px; }
