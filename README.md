@@ -1,1 +1,1 @@
-# gm-lib
+# gmk-lib
