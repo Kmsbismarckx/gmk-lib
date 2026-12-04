@@ -33,6 +33,7 @@ initializeGalleryContent(document);
 const filters = document.querySelector('.filters');
 const desktop = matchMedia('(width > 750px)');
 let pendingCatalogRequest;
+let searchTimer;
 let displayedCatalogUrl = location.href;
 
 async function navigateCatalog(url) {
@@ -58,17 +59,14 @@ async function navigateCatalog(url) {
 }
 
 if (filters) {
+  const search = filters.elements.namedItem('q');
   const matchMode = filters.querySelector('[data-color-mode]');
   const matchSelect = matchMode.querySelector('select');
 
-  filters.addEventListener('change', (event) => {
-    if (event.target.name === 'color') {
-      matchMode.hidden = filters.querySelectorAll('[name="color"]:checked').length < 2;
-      if (matchMode.hidden) matchSelect.value = 'any';
-    }
-    if (!desktop.matches || !['color', 'year', 'match'].includes(event.target.name)) return;
-
+  function applyCatalogFilters() {
+    clearTimeout(searchTimer);
     const query = new URLSearchParams(new FormData(filters));
+    query.set('q', search.value.trim());
     for (const [name, defaultValue] of [['q', ''], ['year', ''], ['match', 'any'], ['sort', 'new']]) {
       if (query.get(name) === defaultValue) query.delete(name);
     }
@@ -76,10 +74,32 @@ if (filters) {
     const url = new URL(filters.action);
     url.search = query;
     navigateCatalog(url);
+  }
+
+  search.addEventListener('input', (event) => {
+    clearTimeout(searchTimer);
+    if (!event.isComposing) searchTimer = setTimeout(applyCatalogFilters, 250);
+  });
+
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    applyCatalogFilters();
+  });
+
+  filters.addEventListener('change', (event) => {
+    if (event.target.name === 'color') {
+      matchMode.hidden = filters.querySelectorAll('[name="color"]:checked').length < 2;
+      if (matchMode.hidden) matchSelect.value = 'any';
+    }
+    if (desktop.matches && ['color', 'year', 'match'].includes(event.target.name)) {
+      applyCatalogFilters();
+    }
   });
 
   window.addEventListener('popstate', () => {
     if (location.href !== displayedCatalogUrl) {
+      clearTimeout(searchTimer);
       pendingCatalogRequest?.abort();
       location.reload();
     }

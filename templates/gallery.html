@@ -7,47 +7,49 @@
       <p>{{ labels["intro"] }}</p>
     </section>
     <div class="catalog">
-      <form class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
-        <div class="filter-heading"><h2>{{ labels["filters"] }}</h2><a href="/">{{ labels["reset"] }}</a></div>
-        <label class="field">{{ labels["search"] }}
-          <input type="search" name="q" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
+      <div class="catalog-sidebar">
+        <label class="field catalog-search">{{ labels["search"] }}
+          <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
         </label>
-        <fieldset>
-          <legend>{{ labels["colors"] }}</legend>
-          <div class="color-picks">
-            {% for color in colors %}
-            <label class="pick">
-              <input type="checkbox" name="color" value="{{ color }}"{% if filters.includes_color(color) %} checked{% endif %}>
-              <span class="filter-swatch" data-color="{{ color }}" aria-hidden="true"></span>
-              <span>{{ labels[*color] }}</span>
-              <span class="pick-check" aria-hidden="true">✓</span>
-            </label>
-            {% endfor %}
-          </div>
-        </fieldset>
-        <label class="field" data-color-mode{% if filters.colors.len() < 2 %} hidden{% endif %}>{{ labels["color_mode"] }}
-          <select name="match">
-            <option value="any"{% if !filters.all_colors %} selected{% endif %}>{{ labels["any"] }}</option>
-            <option value="all"{% if filters.all_colors %} selected{% endif %}>{{ labels["all"] }}</option>
-          </select>
-        </label>
-        <label class="field">{{ labels["year"] }}
-          <select name="year">
-            <option value="">{{ labels["all_years"] }}</option>
-            {% for year in years %}
-            <option value="{{ year }}"{% if filters.year.as_ref() == Some(year) %} selected{% endif %}>{{ year }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label class="field">{{ labels["sort"] }}
-          <select name="sort">
-            {% for option in ["new", "old", "az", "za"] %}
-            <option value="{{ option }}"{% if filters.sort == *option %} selected{% endif %}>{{ labels[*option] }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <button class="primary" type="submit">{{ labels["apply"] }}</button>
-      </form>
+        <form id="catalog-filters" class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
+          <div class="filter-heading"><h2>{{ labels["filters"] }}</h2><a href="/">{{ labels["reset"] }}</a></div>
+          <fieldset>
+            <legend>{{ labels["colors"] }}</legend>
+            <div class="color-picks">
+              {% for color in colors %}
+              <label class="pick">
+                <input type="checkbox" name="color" value="{{ color }}"{% if filters.includes_color(color) %} checked{% endif %}>
+                <span class="filter-swatch" data-color="{{ color }}" aria-hidden="true"></span>
+                <span>{{ labels[*color] }}</span>
+                <span class="pick-check" aria-hidden="true">✓</span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <label class="field" data-color-mode{% if filters.colors.len() < 2 %} hidden{% endif %}>{{ labels["color_mode"] }}
+            <select name="match">
+              <option value="any"{% if !filters.all_colors %} selected{% endif %}>{{ labels["any"] }}</option>
+              <option value="all"{% if filters.all_colors %} selected{% endif %}>{{ labels["all"] }}</option>
+            </select>
+          </label>
+          <label class="field">{{ labels["year"] }}
+            <select name="year">
+              <option value="">{{ labels["all_years"] }}</option>
+              {% for year in years %}
+              <option value="{{ year }}"{% if filters.year.as_ref() == Some(year) %} selected{% endif %}>{{ year }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">{{ labels["sort"] }}
+            <select name="sort">
+              {% for option in ["new", "old", "az", "za"] %}
+              <option value="{{ option }}"{% if filters.sort == *option %} selected{% endif %}>{{ labels[*option] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="primary" type="submit">{{ labels["apply"] }}</button>
+        </form>
+      </div>
       <section class="results" aria-labelledby="results-title">
         <header class="results-head">
           <div><h2 id="results-title">{{ labels["sets"] }}</h2><p role="status">{{ matched }} / {{ total }} {{ labels["results"] }}</p></div>

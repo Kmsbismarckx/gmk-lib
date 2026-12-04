@@ -108,7 +108,8 @@ button, select { cursor: pointer; }
 h1 { font-size: clamp(2.4rem, 6vw, 5.4rem); line-height: .98; letter-spacing: -.075em; }
 .hero p { margin-top: 16px; max-width: 42ch; color: var(--hero-ink); font-size: clamp(1rem, 2vw, 1.15rem); }
 .catalog { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; gap: 24px; padding-bottom: 44px; }
-.filters, .round-info { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.catalog-sidebar, .filters, .round-info { display: grid; gap: 14px; }
+.catalog-sidebar, .round-info { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
 .filter-heading, .results-head, .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .filter-heading h2, .round-info h2 { font-size: 1.05rem; }
 .filter-heading a, .empty a { color: var(--accent); font-weight: 650; font-size: .875rem; text-underline-offset: 3px; }
@@ -178,7 +179,9 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
   .mast-actions { column-gap: 10px; }
   .catalog, .detail-layout { grid-template-columns: 1fr; gap: 18px; }
   .detail-layout .round-info { grid-row: 1; }
-  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-sidebar { padding: 0; border: 0; background: none; }
+  .catalog-search { order: 1; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
   .filters fieldset, .filter-heading, .filters .primary { grid-column: 1 / -1; }
 }
 @media (max-width: 430px) { .gallery { grid-template-columns: 1fr; } }

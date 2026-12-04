@@ -1,6 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 BEGIN;
+INSERT INTO round_aliases VALUES ('demo-orbit', 'r2', 1, 'Spiral');
 INSERT INTO round_swatches VALUES ('demo-orbit', 'r2', 2, 'blue', '#4C6CA5');
 CREATE TEMP TABLE extra_sets (id TEXT);
 WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 25)
