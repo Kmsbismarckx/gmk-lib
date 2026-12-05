@@ -53,7 +53,6 @@ struct Card<'a> {
     image: Option<&'a str>,
     selected: &'a Round,
     href: String,
-    rounds: Vec<RoundLink>,
 }
 
 struct RoundLink {
@@ -186,9 +185,6 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
             image: entry.shown.images.first().map(String::as_str),
             selected: entry.shown,
             href: round_link(entry.set, entry.shown, &query),
-            rounds: round_links(entry.set, &query, |round| {
-                entry.rounds.iter().any(|matched| matched.id == round.id)
-            }),
         })
         .collect();
     render(Gallery {
@@ -226,6 +222,7 @@ struct KitLink<'a> {
     name: &'a str,
     href: String,
     active: bool,
+    image: Option<&'a str>,
 }
 
 async fn set_page(
@@ -274,6 +271,7 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
             name: &option.name,
             href: format!("{overview}{delimiter}kit={}", option.position),
             active: kit_position == Some(option.position),
+            image: option.images.first().map(String::as_str),
         })
         .collect();
     let images = kit.map_or(selected.images.as_slice(), |kit| kit.images.as_slice());
@@ -330,11 +328,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .route(
+            "/catalog-navigation.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/catalog-navigation.js"),
+                )
+            }),
+        )
+        .route(
             "/gallery.js",
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
                     include_str!("../static/gallery.js"),
+                )
+            }),
+        )
+        .route(
+            "/detail.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/detail.js"),
                 )
             }),
         )

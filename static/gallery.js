@@ -2,11 +2,7 @@ function initializeGalleryContent(content) {
   const sortSubmit = content.querySelector('.results-sort button');
   if (sortSubmit) sortSubmit.hidden = true;
 
-  for (const image of content.querySelectorAll('.art img')) {
-    const hideImage = () => { image.hidden = true; };
-    image.addEventListener('error', hideImage, { once: true });
-    if (image.complete && !image.naturalWidth) hideImage();
-  }
+  initializeArt(content);
 
   const share = content.querySelector('[data-share]');
   if (!share || !navigator.clipboard) return;
@@ -36,13 +32,13 @@ initializeGalleryContent(document);
 const filters = document.querySelector('.filters');
 
 if (filters) {
-  const sidebar = filters.parentElement;
+  const controls = filters.parentElement;
   const desktop = matchMedia('(width > 750px)');
   const search = filters.elements.namedItem('q');
   const matchMode = filters.querySelector('[data-color-mode]');
   const matchSelect = matchMode.querySelector('select');
-  const openButton = sidebar.querySelector('[data-mobile-filters]');
-  const panel = sidebar.querySelector('.filter-dialog');
+  const openButton = controls.querySelector('[data-mobile-filters]');
+  const panel = controls.querySelector('.filter-dialog');
   const closeButton = filters.querySelector('[data-close-filters]');
   const resetButton = filters.querySelector('[data-reset-draft]');
   const previewButton = filters.querySelector('[data-filter-preview]');
@@ -175,13 +171,13 @@ if (filters) {
   function closePanel() {
     pendingPreview?.abort();
     panel.close();
-    sidebar.insertBefore(filters, panel);
+    controls.insertBefore(filters, panel);
     restoreFilterControls(requested);
     openButton.focus();
   }
 
   if (typeof panel.showModal === 'function') {
-    sidebar.dataset.mobilePanel = '';
+    controls.dataset.mobilePanel = '';
     openButton.hidden = false;
     closeButton.hidden = false;
     previewButton.parentElement.hidden = false;

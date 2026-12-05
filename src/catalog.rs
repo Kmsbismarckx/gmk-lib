@@ -320,13 +320,12 @@ impl Filters {
         let mut matches: Vec<_> = sets
             .iter()
             .filter_map(|set| {
-                let rounds: Vec<_> = set
+                let shown = set
                     .rounds
                     .iter()
                     .filter(|round| self.matches_round(set, round, &words))
-                    .collect();
-                let shown = rounds.iter().copied().min_by(|a, b| latest(a, b))?;
-                Some(Match { set, shown, rounds })
+                    .min_by(|a, b| latest(a, b))?;
+                Some(Match { set, shown })
             })
             .collect();
 
@@ -347,7 +346,6 @@ impl Filters {
 pub struct Match<'a> {
     pub set: &'a Set,
     pub shown: &'a Round,
-    pub rounds: Vec<&'a Round>,
 }
 
 pub fn latest(a: &Round, b: &Round) -> Ordering {
