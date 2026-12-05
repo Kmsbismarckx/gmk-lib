@@ -26,6 +26,13 @@
       {% let sheet_title = labels["settings"] %}
       {% let sheet_close = labels["close_settings"] %}
       {% include "sheet-heading.html" %}
+      <div class="field">
+        <span id="language-label">{{ labels["language"] }}</span>
+        <div class="language-options" role="group" aria-labelledby="language-label">
+          <button type="button" class="quiet" data-language="ru" lang="ru" aria-pressed="{{ labels["lang"] == "ru" }}">Русский</button>
+          <button type="button" class="quiet" data-language="en" lang="en" aria-pressed="{{ labels["lang"] == "en" }}">English</button>
+        </div>
+      </div>
       <label class="field">{{ labels["theme"] }}
         <select id="theme-select">
           <option value="light">{{ labels["theme_light"] }}</option>

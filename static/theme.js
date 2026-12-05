@@ -37,6 +37,17 @@
     applyTheme();
     const button = document.querySelector('[data-open-settings]');
     const dialog = document.querySelector('#settings-dialog');
+    const languageCookie = 'gmk-language';
+    const renderedLanguage = document.documentElement.lang;
+    for (const option of dialog.querySelectorAll('[data-language]')) {
+      option.addEventListener('click', () => {
+        const language = option.dataset.language;
+        if (language === renderedLanguage) return;
+        const secure = location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `${languageCookie}=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+        location.reload();
+      });
+    }
     const tileOptions = [...dialog.querySelectorAll('input[name="tile-color"]')];
     const settingsMain = dialog.querySelector('[data-settings-main]');
     const settingsColors = dialog.querySelector('[data-settings-colors]');
@@ -127,7 +138,12 @@
         // Keep the current selection if storage cannot be read.
       }
     };
-    addEventListener('pageshow', event => { if (event.persisted) sync(); });
+    addEventListener('pageshow', event => {
+      if (!event.persisted) return;
+      const russian = document.cookie.split(';').some(cookie => cookie.trim() === `${languageCookie}=ru`);
+      if (renderedLanguage !== (russian ? 'ru' : 'en')) location.reload();
+      else sync();
+    });
     addEventListener('storage', event => {
       if (event.key === storageKey || event.key === tileStorageKey || event.key === null) sync();
     });

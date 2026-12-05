@@ -11,7 +11,7 @@ use axum::{
     Json, Router,
     body::Bytes,
     extract::{Path, RawQuery, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::get,
 };
@@ -21,7 +21,23 @@ type Labels = BTreeMap<String, String>;
 
 struct App {
     sets: Vec<Set>,
-    labels: Labels,
+    english: Labels,
+    russian: Labels,
+}
+
+impl App {
+    fn labels(&self, headers: &HeaderMap) -> &Labels {
+        let locale = headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(';'))
+            .find_map(|cookie| cookie.trim().strip_prefix("gmk-language="));
+        match locale {
+            Some("ru") => &self.russian,
+            _ => &self.english,
+        }
+    }
 }
 
 #[derive(Template)]
@@ -122,7 +138,12 @@ async fn gallery_count(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> 
     Json(filters.count(&app.sets))
 }
 
-async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Response {
+async fn gallery(
+    State(app): State<Arc<App>>,
+    RawQuery(raw): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let labels = app.labels(&headers);
     let raw = raw.as_deref().unwrap_or_default();
     let filters = Filters::from_query(raw);
     let mut active_filters = Vec::new();
@@ -132,7 +153,7 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         active_filters.push(ActiveFilter {
             field: "q",
             color: None,
-            label: format!("{}: {}", app.labels["search"], filters.search),
+            label: format!("{}: {}", labels["search"], filters.search),
             url: gallery_url(&remaining.to_query()),
         });
     }
@@ -142,7 +163,7 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         active_filters.push(ActiveFilter {
             field: "year",
             color: None,
-            label: format!("{}: {year}", app.labels["year"]),
+            label: format!("{}: {year}", labels["year"]),
             url: gallery_url(&remaining.to_query()),
         });
     }
@@ -152,7 +173,7 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         active_filters.push(ActiveFilter {
             field: "color",
             color: Some(color.clone()),
-            label: app.labels.get(color).unwrap_or(color).clone(),
+            label: labels.get(color).unwrap_or(color).clone(),
             url: gallery_url(&remaining.to_query()),
         });
     }
@@ -191,7 +212,7 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
         })
         .collect();
     render(Gallery {
-        labels: &app.labels,
+        labels,
         filters,
         active_filters,
         reset_url,
@@ -231,28 +252,42 @@ async fn set_page(
     State(app): State<Arc<App>>,
     Path(id): Path<String>,
     RawQuery(raw): RawQuery,
+    headers: HeaderMap,
 ) -> Response {
-    detail(&app, &id, None, raw.as_deref().unwrap_or_default())
+    detail(
+        &app,
+        app.labels(&headers),
+        &id,
+        None,
+        raw.as_deref().unwrap_or_default(),
+    )
 }
 
 async fn round_page(
     State(app): State<Arc<App>>,
     Path((id, round)): Path<(String, String)>,
     RawQuery(raw): RawQuery,
+    headers: HeaderMap,
 ) -> Response {
-    detail(&app, &id, Some(&round), raw.as_deref().unwrap_or_default())
+    detail(
+        &app,
+        app.labels(&headers),
+        &id,
+        Some(&round),
+        raw.as_deref().unwrap_or_default(),
+    )
 }
 
-fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
+fn detail(app: &App, labels: &Labels, id: &str, round: Option<&str>, query: &str) -> Response {
     let Some(set) = app.sets.iter().find(|set| set.id == id) else {
-        return (StatusCode::NOT_FOUND, app.labels["not_found"].clone()).into_response();
+        return localized_response((StatusCode::NOT_FOUND, labels["not_found"].clone()));
     };
     let selected = match round {
         Some(id) => set.rounds.iter().find(|round| round.id == id),
         None => set.rounds.iter().min_by(|a, b| catalog::latest(a, b)),
     };
     let Some(selected) = selected else {
-        return (StatusCode::NOT_FOUND, app.labels["not_found"].clone()).into_response();
+        return localized_response((StatusCode::NOT_FOUND, labels["not_found"].clone()));
     };
     let from = form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "from")
@@ -285,7 +320,7 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
         round_images.extend(selected.images.first());
     }
     render(Detail {
-        labels: &app.labels,
+        labels,
         set,
         selected,
         back,
@@ -299,7 +334,7 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
 
 fn render(template: impl Template) -> Response {
     match template.render() {
-        Ok(markup) => Html(markup).into_response(),
+        Ok(markup) => localized_response(Html(markup)),
         Err(error) => {
             eprintln!("{error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -307,21 +342,40 @@ fn render(template: impl Template) -> Response {
     }
 }
 
+fn localized_response(body: impl IntoResponse) -> Response {
+    (
+        [
+            (header::CACHE_CONTROL, "private, no-cache"),
+            (header::VARY, "Cookie"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db_path = std::env::var_os("GMK_DB_PATH").unwrap_or_else(|| "data/catalog.sqlite3".into());
     let sets = catalog::load(FsPath::new(&db_path))?;
-    let mut labels: Labels = serde_json::from_str(include_str!("../locales/en.json"))?;
+    let mut english: Labels = serde_json::from_str(include_str!("../locales/en.json"))?;
+    let mut russian: Labels = serde_json::from_str(include_str!("../locales/ru.json"))?;
     for swatch in sets
         .iter()
         .flat_map(|set| &set.rounds)
         .flat_map(|round| &round.palette)
     {
-        labels
+        let fallback = english
             .entry(swatch.color.clone())
             .or_insert_with(|| swatch.color.replace('-', " "));
+        russian
+            .entry(swatch.color.clone())
+            .or_insert_with(|| fallback.clone());
     }
-    let app = Arc::new(App { sets, labels });
+    let app = Arc::new(App {
+        sets,
+        english,
+        russian,
+    });
     let mut router = Router::new()
         .route("/", get(gallery))
         .route("/catalog/count", get(gallery_count))

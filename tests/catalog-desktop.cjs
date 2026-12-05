@@ -117,6 +117,31 @@ async function main() {
     await r1Link.click();
     await page.waitForURL(/\/sets\/demo-orbit\/r1\?/);
     await page.locator('img[src="https://example.com/demo-orbit/r1.png"]').first().waitFor();
+
+    const roundUrl = page.url();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Русский', exact: true }).click();
+    const russianSettings = page.getByRole('dialog', { name: 'Настройки' });
+    await russianSettings.getByRole('button', { name: 'Русский', pressed: true }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ru');
+    assert.equal(page.url(), roundUrl);
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Вернуться в каталог' }).click();
+    await page.getByRole('heading', { name: 'Наборы кейкапов GMK' }).waitFor();
+    await orbit.getByText('Синий', { exact: true }).waitFor();
+    const catalogUrl = page.url();
+    const search = new URL(catalogUrl).searchParams;
+    assert.equal(search.get('q'), 'Orbit');
+    assert.equal(search.get('year'), '2021');
+    assert.equal(search.get('color'), 'blue');
+
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings' })
+      .getByRole('button', { name: 'English', pressed: true }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    assert.equal(page.url(), catalogUrl);
+    await count(1).waitFor();
   } finally {
     await browser.close();
   }

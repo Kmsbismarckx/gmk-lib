@@ -281,6 +281,8 @@ body:has(.app-sheet[open]) { overflow: hidden; }
 .app-sheet .field { grid-column: 1 / -1; min-width: 0; font-weight: 400; gap: 6px; }
 .app-sheet legend { color: var(--muted); font-weight: 600; margin-bottom: 8px; }
 .app-sheet select { background-color: transparent; }
+.language-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.language-options button[aria-pressed="true"] { background: var(--selected); border-color: var(--selected-line); }
 .app-sheet .sheet-close { min-width: 42px; padding: 4px; font-size: 1.15rem; line-height: 1; }
 .settings-option { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; text-align: left; }
 .settings-sample { width: 20px; height: 20px; background: var(--tile-color); border: 1px solid var(--line); }
