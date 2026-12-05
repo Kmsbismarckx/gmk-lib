@@ -2,11 +2,7 @@ function initializeGalleryContent(content) {
   const sortSubmit = content.querySelector('.results-sort button');
   if (sortSubmit) sortSubmit.hidden = true;
 
-  for (const image of content.querySelectorAll('.art img')) {
-    const hideImage = () => { image.hidden = true; };
-    image.addEventListener('error', hideImage, { once: true });
-    if (image.complete && !image.naturalWidth) hideImage();
-  }
+  initializeArt(content);
 
   const share = content.querySelector('[data-share]');
   if (!share || !navigator.clipboard) return;
@@ -32,96 +28,6 @@ function initializeGalleryContent(content) {
 }
 
 initializeGalleryContent(document);
-
-const imagePicker = document.querySelector('.image-picker');
-if (imagePicker) {
-  const views = [...document.querySelectorAll('.detail-images .art')];
-  const choices = [...imagePicker.querySelectorAll('button')];
-  function showImage(index) {
-    for (const [position, view] of views.entries()) {
-      view.hidden = position !== index;
-      choices[position].setAttribute('aria-pressed', String(position === index));
-    }
-  }
-  for (const [index, choice] of choices.entries()) {
-    choice.addEventListener('click', () => showImage(index));
-  }
-  showImage(0);
-  imagePicker.hidden = false;
-}
-
-function initializeRoundNavigation() {
-  const transitionKey = 'catalog-round-transition';
-  const detail = document.querySelector('.detail');
-
-  function documentUrl(href) {
-    const url = new URL(href);
-    url.hash = '';
-    return url.href;
-  }
-
-  function takeTransition() {
-    try {
-      const transition = JSON.parse(sessionStorage.getItem(transitionKey));
-      sessionStorage.removeItem(transitionKey);
-      if (transition?.target === documentUrl(location.href) &&
-          transition.source === document.referrer) return transition.catalog;
-    } catch {
-      // Navigation still works when storage is unavailable.
-    }
-  }
-
-  function stageTransition(target, catalog) {
-    try {
-      sessionStorage.setItem(transitionKey, JSON.stringify({
-        source: documentUrl(location.href), target: documentUrl(target), catalog,
-      }));
-    } catch {
-      // The link still carries the catalog query.
-    }
-  }
-
-  let arrival = takeTransition();
-  const catalogOrigin = detail && (arrival ?? history.state?.roundCatalog);
-  if (catalogOrigin) {
-    detail.querySelector('[data-back-to-catalog]').href = catalogOrigin.url;
-    const saveOrigin = () => history.replaceState({ ...history.state, roundCatalog: catalogOrigin }, '');
-    saveOrigin();
-    window.addEventListener('hashchange', saveOrigin);
-  }
-
-  if (!detail) {
-    window.addEventListener('pageshow', () => {
-      const catalog = arrival ?? history.state?.catalogReturn;
-      arrival = undefined;
-      if (!catalog || catalog.url !== location.href) return;
-      const state = { ...history.state };
-      delete state.catalogReturn;
-      history.replaceState(state, '');
-      const card = [...document.querySelectorAll('[data-catalog-round]')]
-        .find((link) => link.href === catalog.card);
-      card?.focus({ preventScroll: true });
-      window.scrollTo({ top: catalog.scroll, behavior: 'instant' });
-    });
-  }
-
-  document.addEventListener('click', (event) => {
-    const link = event.target.closest('[data-catalog-round], [data-back-to-catalog], [data-round-navigation]');
-    if (!link || event.defaultPrevented || event.button !== 0 ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-        documentUrl(link.href) === documentUrl(location.href)) return;
-
-    if (link.matches('[data-catalog-round]')) {
-      const catalog = { url: location.href, scroll: window.scrollY, card: link.href };
-      history.replaceState({ ...history.state, catalogReturn: catalog }, '');
-      stageTransition(link.href, catalog);
-    } else if (catalogOrigin) {
-      stageTransition(link.href, catalogOrigin);
-    }
-  });
-}
-
-initializeRoundNavigation();
 
 const filters = document.querySelector('.filters');
 

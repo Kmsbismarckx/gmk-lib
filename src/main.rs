@@ -328,11 +328,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .route(
+            "/catalog-navigation.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/catalog-navigation.js"),
+                )
+            }),
+        )
+        .route(
             "/gallery.js",
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
                     include_str!("../static/gallery.js"),
+                )
+            }),
+        )
+        .route(
+            "/detail.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../static/detail.js"),
                 )
             }),
         )

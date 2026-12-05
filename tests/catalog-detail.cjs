@@ -2,6 +2,7 @@
 // and tests/catalog-detail.sql. Run with Node.js, playwright-core, and Chrome.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { mockCatalogImages } = require('./catalog-images.cjs');
 
 const base = process.argv[2] ?? 'http://127.0.0.1:3000';
 
@@ -11,13 +12,19 @@ async function main() {
     for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 740 }]) {
       const page = await browser.newPage({ viewport, isMobile: viewport.width < 750 });
       page.setDefaultTimeout(5000);
-      await page.route('https://example.com/**/*.png', (route) => {
-        if (route.request().url().endsWith('/unavailable.png')) return route.abort();
-        return route.fulfill({
-          contentType: 'image/png',
-          body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1sAAAAASUVORK5CYII=', 'base64'),
+      if (viewport.width < 750) {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'sessionStorage', {
+            get() { throw new DOMException('Storage is disabled', 'SecurityError'); },
+          });
         });
-      });
+        await page.route((url) => url.origin === new URL(base).origin, async (route) => {
+          if (!route.request().isNavigationRequest()) return route.continue();
+          const response = await route.fetch();
+          await route.fulfill({ response, headers: { ...response.headers(), 'referrer-policy': 'no-referrer' } });
+        });
+      }
+      await mockCatalogImages(page);
       const catalog = new URL('/?q=demo&color=blue&sort=za&page=2', base).href;
       await page.goto(catalog);
       const orbit = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Demo Orbit' }) });
