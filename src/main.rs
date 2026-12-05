@@ -276,11 +276,14 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
         })
         .collect();
     let kit_images: BTreeSet<_> = selected.kits.iter().flat_map(|kit| &kit.images).collect();
-    let round_images = selected
+    let mut round_images: Vec<_> = selected
         .images
         .iter()
         .filter(|image| !kit_images.contains(image))
         .collect();
+    if round_images.is_empty() {
+        round_images.extend(selected.images.first());
+    }
     render(Detail {
         labels: &app.labels,
         set,

@@ -16,57 +16,57 @@
     </header>
     <div class="detail-layout" data-detail-layout>
       <section class="round-panel" id="round-panel" data-round-panel aria-labelledby="rounds">
-        <h2 id="rounds" tabindex="-1" class="section-title">{{ labels["rounds"] }}</h2>
+        <h2 id="rounds" tabindex="-1" class="visually-hidden">{{ labels["rounds"] }}</h2>
         <nav class="rounds" aria-label="{{ labels["rounds"] }}">
           {% for round in rounds %}
             <a class="round{% if round.active %} match{% endif %}" href="{{ round.href }}" data-round-navigation aria-label="R{{ round.number }}"{% if round.active %} aria-current="true"{% endif %}>R{{ round.number }}{% if let Some(year) = round.year %}<span>{{ year }}</span>{% endif %}</a>
           {% endfor %}
         </nav>
-        <dl class="round-info">
-          {% if !selected.palette.is_empty() %}
-            <div><dt>{{ labels["colors"] }}</dt><dd class="palette">{% for swatch in selected.palette %}{% include "swatch.html" %}{% endfor %}</dd></div>
-          {% endif %}
-          {% if let Some(details) = selected.details %}
-            {% if let Some(profile) = details.profile %}
-              <div><dt>{{ labels["profile"] }}</dt><dd>{{ profile }}</dd></div>
-            {% endif %}
-            {% if let Some(date) = details.opened %}
-              <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ date }}</dd></div>
-            {% endif %}
-            {% if let Some(date) = details.closed %}
-              <div><dt>{{ labels["group_buy_closed"] }}</dt><dd>{{ date }}</dd></div>
-            {% endif %}
-          {% else if let Some(date) = selected.date %}
-            <div><dt>{{ labels["group_buy"] }}</dt><dd><time datetime="{{ date }}">{{ date }}</time></dd></div>
-          {% else if let Some(year) = selected.year %}
-            <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ year }}</dd></div>
-          {% endif %}
-          {% if !selected.designer.is_empty() %}
-            <div><dt>{{ labels["designer"] }}</dt><dd>{{ selected.designer }}</dd></div>
-          {% endif %}
-        </dl>
-        <div class="detail-images" aria-label="{{ labels["round_images"] }}">
-          {% if round_images.is_empty() && !selected.images.is_empty() %}
-            <p>{{ labels["round_images_in_kits"] }}</p>
-          {% else %}
+        <div class="round-overview">
+          <div class="detail-images" aria-label="{{ labels["round_images"] }}">
             {% call gallery(round_images, "round", "") %}{% endcall %}
-          {% endif %}
+          </div>
+          <div class="round-facts">
+            <dl class="round-info">
+              {% if !selected.palette.is_empty() %}
+                <div><dt>{{ labels["colors"] }}</dt><dd class="palette">{% for swatch in selected.palette %}{% include "swatch.html" %}{% endfor %}</dd></div>
+              {% endif %}
+              {% if let Some(details) = selected.details %}
+                {% if let Some(profile) = details.profile %}
+                  <div><dt>{{ labels["profile"] }}</dt><dd>{{ profile }}</dd></div>
+                {% endif %}
+                {% if let Some(date) = details.opened %}
+                  <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ date }}</dd></div>
+                {% endif %}
+                {% if let Some(date) = details.closed %}
+                  <div><dt>{{ labels["group_buy_closed"] }}</dt><dd>{{ date }}</dd></div>
+                {% endif %}
+              {% else if let Some(date) = selected.date %}
+                <div><dt>{{ labels["group_buy"] }}</dt><dd><time datetime="{{ date }}">{{ date }}</time></dd></div>
+              {% else if let Some(year) = selected.year %}
+                <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ year }}</dd></div>
+              {% endif %}
+              {% if !selected.designer.is_empty() %}
+                <div><dt>{{ labels["designer"] }}</dt><dd>{{ selected.designer }}</dd></div>
+              {% endif %}
+            </dl>
+            {% if let Some(details) = selected.details %}
+              {% if !details.color_rows.is_empty() %}
+                <div class="round-color-codes">
+                  <table>
+                    <caption>{{ labels["color_codes"] }}</caption>
+                    <thead><tr>{% for header in details.color_headers %}<th scope="col">{% if loop.first && header.is_empty() %}{{ labels["color_part"] }}{% else %}{{ header }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                      {% for row in details.color_rows %}
+                        <tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% endif %}
+            {% endif %}
+          </div>
         </div>
-        {% if let Some(details) = selected.details %}
-          {% if !details.color_rows.is_empty() %}
-            <div class="round-color-codes">
-              <table>
-                <caption>{{ labels["color_codes"] }}</caption>
-                <thead><tr>{% for header in details.color_headers %}<th scope="col">{% if loop.first && header.is_empty() %}{{ labels["color_part"] }}{% else %}{{ header }}{% endif %}</th>{% endfor %}</tr></thead>
-                <tbody>
-                  {% for row in details.color_rows %}
-                    <tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% endif %}
-        {% endif %}
       </section>
       <section class="kit-list" id="kit-panel" data-kit-panel aria-labelledby="kits">
         <h2 id="kits" tabindex="-1">{{ labels["kits"] }}</h2>
@@ -113,7 +113,7 @@
     {% if images.len() > 1 %}
       <div class="image-picker" hidden>
         {% for image in images.iter() %}
-          <button class="round" type="button" aria-controls="{{ kind }}-image-{{ loop.index }}">{{ labels["image"] }} {{ loop.index }}</button>
+          <button class="round" type="button" aria-controls="{{ kind }}-image-{{ loop.index }}" aria-label="{{ labels["image"] }} {{ loop.index }}"><img src="{{ image }}" alt="" loading="lazy" decoding="async"></button>
         {% endfor %}
       </div>
     {% endif %}
