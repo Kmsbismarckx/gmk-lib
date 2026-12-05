@@ -208,7 +208,6 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
   body:has(.filter-dialog[open]) { overflow: hidden; }
   .filter-dialog .filters { border: 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .filter-dialog [data-close-filters] { display: inline-block; font-size: 1.15rem; }
-  .filter-dialog .filters > .primary { display: none; }
   .filter-dialog .filter-actions {
     display: flex;
     position: sticky;
