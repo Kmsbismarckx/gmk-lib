@@ -64,5 +64,17 @@ CREATE TABLE round_kit_images (
             REFERENCES round_kits(set_id, round_id, position) ON DELETE CASCADE
         );
 
-PRAGMA user_version = 2;
+CREATE TABLE round_details (
+  set_id TEXT NOT NULL,
+  round_id TEXT NOT NULL,
+  profile TEXT,
+  gb_open TEXT,
+  gb_close TEXT,
+  date_source TEXT,
+  color_codes TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (set_id, round_id),
+  FOREIGN KEY (set_id, round_id) REFERENCES rounds(set_id, id) ON DELETE CASCADE
+);
+
+PRAGMA user_version = 3;
 COMMIT;

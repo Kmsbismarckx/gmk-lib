@@ -11,3 +11,12 @@ The index links for Harderbeige, GMK R3, and Blink do not have matching round pa
 The server loads `data/catalog.sqlite3` read-only at startup. Set `GMK_DB_PATH` to use another SQLite file. Restart the server after updating the database. The source JSON files remain available in `data/sets/`.
 
 SQLite schema version 2 adds `round_kit_images`, keyed by the set, round, and kit position. The image links were matched against the source kit sections. An empty list means no image could be matched.
+
+Schema version 3 adds `round_details` for the profile, group buy dates at their published precision, and color-code tables. The server can also read older snapshots. The catalog SQL enrichment targets the imported Matrix snapshot above and adds confirmed cover and kit image references. [Image provenance](https://github.com/Kmsbismarckx/gmk-lib/blob/085a8dc/docs/catalog-image-gaps.md) · [Round metadata review](https://github.com/Kmsbismarckx/gmk-lib/blob/38bdd3640403540c37a90dca317e4021061efce5/docs/matrix-round-metadata.md)
+
+To enrich an existing version 2 snapshot, create a backup, apply the transaction, and restart the server.
+
+```sh
+sqlite3 data/catalog.sqlite3 ".backup data/catalog-before-enrichment.sqlite3"
+sqlite3 -bail data/catalog.sqlite3 < data/enrich-catalog.sql
+```
