@@ -172,7 +172,9 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 .detail-back, .detail-images > .back { color: var(--accent); }
 .detail-pivot { display: flex; flex-wrap: wrap; gap: 4px clamp(18px, 4vw, 44px); }
 .detail-pivot a { display: grid; align-items: center; min-height: var(--control-height); font-size: clamp(2.65rem, 8vw, 5.25rem); font-weight: 300; line-height: 1.04; letter-spacing: -.045em; text-transform: lowercase; color: var(--muted); text-decoration: none; }
-.detail-pivot a[aria-selected="true"] { color: var(--ink); }
+.detail-pivot a[aria-selected="true"] { color: var(--accent); }
+.detail-pivot a::after { content: ""; height: 3px; margin-top: 5px; background: transparent; }
+.detail-pivot a[aria-selected="true"]::after { background: currentColor; }
 .detail-pivot a:hover { color: var(--accent); }
 .round-panel, .detail-layout { min-width: 0; }
 .round-panel .rounds { display: flex; gap: 8px; padding: 0; margin-bottom: 16px; }
