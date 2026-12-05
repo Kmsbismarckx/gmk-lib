@@ -222,6 +222,7 @@ struct KitLink<'a> {
     name: &'a str,
     href: String,
     active: bool,
+    image: Option<&'a str>,
 }
 
 async fn set_page(
@@ -270,6 +271,7 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
             name: &option.name,
             href: format!("{overview}{delimiter}kit={}", option.position),
             active: kit_position == Some(option.position),
+            image: option.images.first().map(String::as_str),
         })
         .collect();
     let images = kit.map_or(selected.images.as_slice(), |kit| kit.images.as_slice());
