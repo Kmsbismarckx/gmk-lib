@@ -81,11 +81,32 @@ dialog::backdrop { background: #000a; }
   [data-variant="C"] .workspace { touch-action: pan-y; }
   dialog { margin: auto auto max(14px, env(safe-area-inset-bottom)); }
 }
+
+.tile { position: relative; }
+.tile-open { position: absolute; inset: 0; width: 100%; background: transparent; }
+.tile-open:hover { background: #0001; }
+.detail h1 { font-size: clamp(2.7rem, 8vw, 5.4rem); overflow-wrap: anywhere; }
+.detail .pivot { display: flex; margin-top: 20px; }
+.detail .pivot [aria-selected="true"] { color: var(--accent); border-bottom: 2px solid currentColor; }
+.detail-panel { touch-action: pan-y; }
+.round-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; }
+.round-overview .tile-cover { aspect-ratio: 16 / 9; }
+.round-meta { display: grid; gap: 12px; align-content: start; }
+.round-meta p { margin: 0; color: #b6c6c2; }
+.round-pick [aria-pressed="true"] { background: var(--accent); color: #101515; }
+.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+.kit-grid article { background: #263231; min-width: 0; }
+.kit-grid h3 { margin: 0; padding: 10px 12px; font-size: 1rem; overflow-wrap: anywhere; }
+.kit-preview { width: 100%; padding: 0; text-align: left; }
+@media (max-width: 720px) {
+  .round-overview { grid-template-columns: minmax(0, 1fr); }
+  .kit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
 <!-- Throwaway prototype: app bar, inline controls, or pivot; switch with ?variant=A, B, or C. -->
-<main>
+<main id="catalog">
   <header><p>GMK LIBRARY</p><h1>каталог</h1></header>
   <nav class="toolbar" aria-label="Действия каталога" id="toolbar">
     <button id="open-search" type="button" aria-haspopup="dialog"><b aria-hidden="true">⌕</b> Поиск</button>
@@ -105,6 +126,39 @@ dialog::backdrop { background: #000a; }
     </section>
   </div>
 </main>
+<main class="detail" id="detail" hidden>
+  <button type="button" id="back-catalog">← К каталогу</button>
+  <header><h1 id="set-title" tabindex="-1"></h1></header>
+  <div class="pivot" role="tablist" aria-label="Разделы набора">
+    <button id="round-tab" type="button" role="tab" aria-controls="round-panel" aria-selected="true">раунды</button>
+    <button id="kit-tab" type="button" role="tab" aria-controls="kit-panel" aria-selected="false" tabindex="-1">киты</button>
+  </div>
+  <div class="detail-panel" id="detail-panels">
+    <section id="round-panel" role="tabpanel" aria-labelledby="round-tab">
+      <div class="round-overview">
+        <div class="round-meta">
+          <div class="toolbar round-pick" id="round-pick" role="group" aria-label="Раунд"></div>
+          <h2 id="round-title"></h2>
+          <p id="round-designer"></p>
+          <div class="actions"><button type="button" class="primary" id="show-kits">К китам →</button></div>
+        </div>
+        <div id="round-cover"></div>
+      </div>
+    </section>
+    <section id="kit-panel" role="tabpanel" aria-labelledby="kit-tab" hidden>
+      <h2 id="kit-title"></h2>
+      <p class="status" id="kit-status"></p>
+      <div class="kit-grid" id="kit-grid"></div>
+    </section>
+  </div>
+</main>
+<dialog id="kit-dialog" aria-labelledby="preview-title">
+  <div class="fields">
+    <h2 id="preview-title"></h2>
+    <div id="preview-cover"></div>
+    <div class="actions"><button type="button" id="close-preview">Закрыть</button></div>
+  </div>
+</dialog>
 <dialog id="dialog" aria-labelledby="fields-title"></dialog>
 <form class="fields" id="fields" hidden>
   <h2 id="fields-title">Поиск и фильтры</h2>
@@ -123,28 +177,28 @@ dialog::backdrop { background: #000a; }
     <button type="button" class="primary" id="show">К наборам</button>
   </div>
 </form>
-<nav class="switcher" aria-label="Варианты прототипа">
+<nav id="switcher" class="switcher" aria-label="Варианты прототипа">
   <button type="button" id="previous" aria-label="Предыдущий вариант">‹</button>
   <output id="variant-label" aria-live="polite"></output>
   <button type="button" id="next" aria-label="Следующий вариант">›</button>
 </nav>
 <script>
 const sets = [
-  {"name": "GMK Olive", "rounds": [{"number": 2, "designer": "olivia", "aliases": [], "year": 2021, "palette": [{"color": "beige", "hex": "#e0dbc9"}, {"color": "black", "hex": "#39352e"}, {"color": "green", "hex": "#929967"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/blanc.png"}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "beige", "hex": "#ded6bd"}, {"color": "green", "hex": "#868c57"}], "image": null}]},
-  {"name": "GMK Olivia", "rounds": [{"number": 3, "designer": "olivia", "aliases": [], "year": 2023, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null}, {"number": 2, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2018, "palette": [{"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}, {"color": "gray", "hex": "#515052"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia/kits_pics/base.jpg"}]},
-  {"name": "GMK Dracula", "rounds": [{"number": 2, "designer": "pikku-allu", "aliases": [], "year": 2021, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/main-core.jpg"}, {"number": 1, "designer": "pikku-allu", "aliases": [], "year": 2019, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/core.jpg"}]},
-  {"name": "GMK Botanical", "rounds": [{"number": 2, "designer": "Hazzy", "aliases": [], "year": 2021, "palette": [{"color": "green", "hex": "#557264"}, {"color": "white", "hex": "#e7e9e2"}, {"color": "beige", "hex": "#ddd4bd"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/standard-base.png"}, {"number": 1, "designer": "Hazzy", "aliases": [], "year": 2020, "palette": [{"color": "white", "hex": "#e5e9e9"}, {"color": "green", "hex": "#526c61"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/jungle.jpg"}]},
-  {"name": "GMK Dualshot", "rounds": [{"number": 2, "designer": "GarrettSucks", "aliases": [], "year": 2021, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/standard-base.png"}, {"number": 1, "designer": "Profile: GMK 1-1-2-3-4-4", "aliases": [], "year": 2019, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/base.png"}]},
-  {"name": "GMK Lavender", "rounds": [{"number": 1, "designer": "Dotnick", "aliases": [], "year": 2021, "palette": [{"color": "purple", "hex": "#ac95c1"}, {"color": "white", "hex": "#efe7f5"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/lavender-base.png"}]},
-  {"name": "GMK Mictlan", "rounds": [{"number": 1, "designer": "vheissu", "aliases": [], "year": 2022, "palette": [{"color": "black", "hex": "#343239"}, {"color": "orange", "hex": "#e99554"}, {"color": "green", "hex": "#7bc0ab"}, {"color": "pink", "hex": "#e36caa"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/papel-picado.png"}]},
-  {"name": "GMK Metropolis", "rounds": [{"number": 2, "designer": "Nephlock", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/base.jpg"}, {"number": 1, "designer": "Nephlock", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": null}]},
-  {"name": "GMK Striker", "rounds": [{"number": 2, "designer": "Zambumon", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/core.jpg"}, {"number": 1, "designer": "Zambumon", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/core.png"}]},
-  {"name": "GMK Rainy Day", "rounds": [{"number": 2, "designer": "Owl", "aliases": [], "year": 2024, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/base.png"}, {"number": 1, "designer": "Owl", "aliases": [], "year": 2020, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/base.png"}]},
-  {"name": "GMK Noel", "rounds": [{"number": 1, "designer": "Agilr", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/base.png"}]},
-  {"name": "GMK Nines", "rounds": [{"number": 2, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}, {"number": 1, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}]},
-  {"name": "GMK Yuri", "rounds": [{"number": 2, "designer": "T0mb3ry", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/base.png"}, {"number": 1, "designer": "T0mb3ry", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#e1dbd1"}, {"color": "red", "hex": "#bc251e"}, {"color": "pink", "hex": "#cb3d6e"}, {"color": "purple", "hex": "#5d437e"}, {"color": "yellow", "hex": "#f8c200"}, {"color": "green", "hex": "#768e72"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/base.jpg"}]},
-  {"name": "GMK Signal", "rounds": [{"number": 1, "designer": "cocobrais", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#171718"}, {"color": "blue", "hex": "#00589f"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/signal/kits_pics/base.png"}]},
-  {"name": "GMK Bleached", "rounds": [{"number": 1, "designer": "botallu", "aliases": [], "year": 2020, "palette": [{"color": "black", "hex": "#171718"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/base.png"}]}
+  {"name": "GMK Olive", "rounds": [{"number": 2, "designer": "olivia", "aliases": [], "year": 2021, "palette": [{"color": "beige", "hex": "#e0dbc9"}, {"color": "black", "hex": "#39352e"}, {"color": "green", "hex": "#929967"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/blanc.png", "kits": [{"name": "Blanc", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/blanc.png"}, {"name": "Noir", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/noir.png"}, {"name": "ISO", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/iso.png"}, {"name": "Extension", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/extension.png"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/novelties.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/spacebars.png"}, {"name": "Hibi Enter Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/hibi-enter-artisan.jpg"}, {"name": "Hibi R1 Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/hibi-r1-artisan.jpg"}]}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "beige", "hex": "#ded6bd"}, {"color": "green", "hex": "#868c57"}], "image": null, "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olive/kits_pics/base.png"}, {"name": "40s", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olive/kits_pics/40s.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olive/kits_pics/spacebars.png"}]}], "id": "olive"},
+  {"name": "GMK Olivia", "rounds": [{"number": 3, "designer": "olivia", "aliases": [], "year": 2023, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null, "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/base.png"}, {"name": "Dark Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/dark-base.png"}, {"name": "International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/international.png"}, {"name": "Extensions", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/extensions.png"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/novelties.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/spacebars.png"}, {"name": "HIBI Enter Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/hibi-enter-artisan.jpg"}, {"name": "HIBI 1u Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olivia-R3/kits_pics/hibi-1u-artisan.jpg"}]}, {"number": 2, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null, "kits": [{"name": "Light", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/light.jpg"}, {"name": "Dark", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/dark.jpg"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/novelties.jpg"}, {"name": "Extra Mods", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/extra-mods.jpg"}, {"name": "ISO", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/iso.jpg"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/spacebars.jpg"}, {"name": "Hihihi", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/hihihi.jpg"}, {"name": "Rama", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia%2B%2B/kits_pics/rama.png"}]}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2018, "palette": [{"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}, {"color": "gray", "hex": "#515052"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia/kits_pics/base.jpg", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia/kits_pics/base.jpg"}, {"name": "Extras", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia/kits_pics/extras.jpg"}]}], "id": "olivia"},
+  {"name": "GMK Dracula", "rounds": [{"number": 2, "designer": "pikku-allu", "aliases": [], "year": 2021, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/main-core.jpg", "kits": [{"name": "Main Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/main-core.jpg"}, {"name": "Nightmode Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/nightmode-core.jpg"}, {"name": "Git Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/git-core.jpg"}, {"name": "Extension", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/extension.jpg"}, {"name": "Ligature", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/ligature.jpg"}, {"name": "Hightlight", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/hightlight.jpg"}, {"name": "Whitespace", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/whitespace.jpg"}, {"name": "ERR", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/err.jpg"}, {"name": "Minify", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/minify.jpg"}, {"name": "Command", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/command.jpg"}, {"name": "Macro", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/macro.jpg"}, {"name": "Localization", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/localization.jpg"}]}, {"number": 1, "designer": "pikku-allu", "aliases": [], "year": 2019, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/core.jpg", "kits": [{"name": "Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/core.jpg"}, {"name": "Highlight", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/highlight.jpg"}, {"name": "Nightmode", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/nightmode.jpg"}, {"name": "Whitespace", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/whitespace.jpg"}, {"name": "Minify", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/minify.jpg"}, {"name": "Localization", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/localization.jpg"}, {"name": "Command", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/command.jpg"}, {"name": "ERR", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/err.jpg"}, {"name": "RAMA EYE", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/rama-eye.jpg"}, {"name": "RAMA ERR", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/rama-err.jpg"}]}], "id": "dracula"},
+  {"name": "GMK Botanical", "rounds": [{"number": 2, "designer": "Hazzy", "aliases": [], "year": 2021, "palette": [{"color": "green", "hex": "#557264"}, {"color": "white", "hex": "#e7e9e2"}, {"color": "beige", "hex": "#ddd4bd"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/standard-base.png", "kits": [{"name": "Standard Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/standard-base.png"}, {"name": "Desert Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/desert-base.png"}, {"name": "Novelty", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/novelty.png"}, {"name": "Addition", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/addition.png"}, {"name": "Aesthetic", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/aesthetic.png"}, {"name": "Command", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/command.png"}, {"name": "Macro", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/macro.png"}, {"name": "Obscure", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/obscure.png"}, {"name": "International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/international.png"}]}, {"number": 1, "designer": "Hazzy", "aliases": [], "year": 2020, "palette": [{"color": "white", "hex": "#e5e9e9"}, {"color": "green", "hex": "#526c61"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/jungle.jpg", "kits": [{"name": "Jungle", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/jungle.jpg"}, {"name": "Bamboo", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/bamboo.jpg"}, {"name": "Succulents", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/succulents.jpg"}, {"name": "RAMA Green", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/rama-green.png"}, {"name": "RAMA White", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/rama-white.png"}]}], "id": "botanical"},
+  {"name": "GMK Dualshot", "rounds": [{"number": 2, "designer": "GarrettSucks", "aliases": [], "year": 2021, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/standard-base.png", "kits": [{"name": "Standard Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/standard-base.png"}, {"name": "Katakana Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/katakana-base.png"}, {"name": "Novelty", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/novelty.png"}, {"name": "Accent", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/accent.png"}, {"name": "Addition", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/addition.png"}, {"name": "Aesthetic Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/aesthetic-spacebars.png"}, {"name": "Macro", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/macro.png"}, {"name": "Obscure", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/obscure.png"}, {"name": "Command", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/command.png"}, {"name": "International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/international.png"}]}, {"number": 1, "designer": "Profile: GMK 1-1-2-3-4-4", "aliases": [], "year": 2019, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/base.png"}, {"name": "Novelty", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/novelty.gif"}, {"name": "Spacebar", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/spacebar.png"}]}], "id": "dualshot"},
+  {"name": "GMK Lavender", "rounds": [{"number": 1, "designer": "Dotnick", "aliases": [], "year": 2021, "palette": [{"color": "purple", "hex": "#ac95c1"}, {"color": "white", "hex": "#efe7f5"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/lavender-base.png", "kits": [{"name": "Lavender Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/lavender-base.png"}, {"name": "Rabenda Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/rabenda-base.png"}, {"name": "Bouquet Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/bouquet-novelties.png"}, {"name": "Trimmings 40s", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/trimmings-40s.png"}, {"name": "Roots International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/roots-international.png"}, {"name": "Petals Numpad", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/petals-numpad.png"}, {"name": "Sprigs Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/sprigs-spacebars.png"}, {"name": "RAMA Enter", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/rama-enter.jpg"}, {"name": "RAMA 01 SEQ2 Round Tray", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/rama-01-seq2-round-tray.jpg"}, {"name": "RAMA 02 SEQ2 Round Tray", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/rama-02-seq2-round-tray.jpg"}, {"name": "Salvun Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/salvun-artisan.jpg"}]}], "id": "lavender"},
+  {"name": "GMK Mictlan", "rounds": [{"number": 1, "designer": "vheissu", "aliases": [], "year": 2022, "palette": [{"color": "black", "hex": "#343239"}, {"color": "orange", "hex": "#e99554"}, {"color": "green", "hex": "#7bc0ab"}, {"color": "pink", "hex": "#e36caa"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/papel-picado.png", "kits": [{"name": "Papel Picado", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/papel-picado.png"}, {"name": "Noche Negra", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/noche-negra.png"}, {"name": "Calavera", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/calavera.png"}, {"name": "Ocote", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/ocote.png"}, {"name": "HIBI Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/hibi-artisan.jpg"}]}], "id": "mictlan"},
+  {"name": "GMK Metropolis", "rounds": [{"number": 2, "designer": "Nephlock", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/base.jpg", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/base.jpg"}, {"name": "Blocks", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/blocks.jpg"}, {"name": "Signs", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/signs.jpg"}, {"name": "Compact", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/compact.jpg"}, {"name": "Turnpike", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/turnpike.jpg"}, {"name": "Midnight", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/midnight.jpg"}, {"name": "RAMA Enter", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/rama-enter.png"}, {"name": "RAMA Novelty", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/rama-novelty.png"}]}, {"number": 1, "designer": "Nephlock", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": null, "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/metropolis/kits_pics/base.png"}, {"name": "Midnight", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/metropolis/kits_pics/midnight.png"}, {"name": "Signs", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/metropolis/kits_pics/signs.png"}, {"name": "Blocks", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/metropolis/kits_pics/blocks.png"}]}], "id": "metropolis"},
+  {"name": "GMK Striker", "rounds": [{"number": 2, "designer": "Zambumon", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/core.jpg", "kits": [{"name": "Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/core.jpg"}, {"name": "Macro Expansion", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/macro-expansion.jpg"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/spacebars.jpg"}, {"name": "Salvun", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/salvun.jpg"}]}, {"number": 1, "designer": "Zambumon", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/core.png", "kits": [{"name": "Core", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/core.png"}, {"name": "Numpad", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/numpad.png"}, {"name": "Forties & Split", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/forties-split.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/spacebars.png"}]}], "id": "striker"},
+  {"name": "GMK Rainy Day", "rounds": [{"number": 2, "designer": "Owl", "aliases": [], "year": 2024, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/base.png"}, {"name": "Hangul", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/hangul.png"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/novelties.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/spacebars.png"}, {"name": "International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/international.png"}, {"name": "HIBI Artisan", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/hibi-artisan.png"}]}, {"number": 1, "designer": "Owl", "aliases": [], "year": 2020, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/base.png"}, {"name": "Sidewalks", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/sidewalks.png"}, {"name": "Hangul", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/hangul.png"}, {"name": "Petrichor", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/petrichor.png"}]}], "id": "rainy-day"},
+  {"name": "GMK Noel", "rounds": [{"number": 1, "designer": "Agilr", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/base.png"}, {"name": "Hiragana", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/hiragana.png"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/novelties.png"}, {"name": "40s", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/40s.png"}]}], "id": "noel"},
+  {"name": "GMK Nines", "rounds": [{"number": 2, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}]}, {"number": 1, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}]}], "id": "nines"},
+  {"name": "GMK Yuri", "rounds": [{"number": 2, "designer": "T0mb3ry", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/base.png"}, {"name": "Skydata Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/skydata-base.png"}, {"name": "Forties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/forties.png"}, {"name": "Icon Mods", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/icon-mods.png"}, {"name": "Cyrilics", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/cyrilics.png"}, {"name": "Xtra", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/xtra.png"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/novelties.png"}, {"name": "Cherry Picker", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/cherry-picker.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/spacebars.png"}]}, {"number": 1, "designer": "T0mb3ry", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#e1dbd1"}, {"color": "red", "hex": "#bc251e"}, {"color": "pink", "hex": "#cb3d6e"}, {"color": "purple", "hex": "#5d437e"}, {"color": "yellow", "hex": "#f8c200"}, {"color": "green", "hex": "#768e72"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/base.jpg", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/base.jpg"}, {"name": "Icon Modifiers", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/icon-modifiers.jpg"}, {"name": "Glorious", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/glorious.jpg"}, {"name": "Novelties", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/novelties.jpg"}, {"name": "Community", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/community.jpg"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/spacebars.jpg"}, {"name": "Cyrillics", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/cyrillics.jpg"}, {"name": "DC", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/dc.jpg"}, {"name": "Ergodox", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/ergodox.jpg"}, {"name": "International", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/international.jpg"}]}], "id": "yuri"},
+  {"name": "GMK Signal", "rounds": [{"number": 1, "designer": "cocobrais", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#171718"}, {"color": "blue", "hex": "#00589f"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/signal/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/signal/kits_pics/base.png"}, {"name": "Spacebar", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/signal/kits_pics/spacebar.png"}]}], "id": "signal"},
+  {"name": "GMK Bleached", "rounds": [{"number": 1, "designer": "botallu", "aliases": [], "year": 2020, "palette": [{"color": "black", "hex": "#171718"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/base.png", "kits": [{"name": "Base", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/base.png"}, {"name": "NumISO", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/numiso.png"}, {"name": "Spacebars", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/spacebars.png"}, {"name": "RAMA X", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/rama-x.png"}, {"name": "RAMA O", "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/rama-o.png"}]}], "id": "bleached"}
 ];
 const names = { beige: "Бежевый", black: "Чёрный", blue: "Синий", brown: "Коричневый", gray: "Серый", green: "Зелёный", orange: "Оранжевый", pink: "Розовый", purple: "Фиолетовый", red: "Красный", white: "Белый", yellow: "Жёлтый" };
 const colors = new Map(sets.flatMap(set => set.rounds.flatMap(round => round.palette.map(({color, hex}) => [color, hex]))));
@@ -208,21 +262,13 @@ function render() {
     const info = element("div", "", "tile-info");
     info.append(element("h3", set.name), element("small", `R${round.number}${round.year ? " · " + round.year : ""}`));
     if (variant === "A") {
-      const cover = element("div", "", "tile-cover");
-      const placeholder = element("span", "Фото недоступно");
-      cover.append(placeholder);
-      if (round.image) {
-        const image = element("img");
-        image.alt = `Клавиши ${set.name}, R${round.number}`;
-        image.loading = "lazy";
-        image.decoding = "async";
-        image.onload = () => { placeholder.hidden = true; };
-        image.onerror = () => { image.remove(); };
-        image.src = round.image;
-        cover.append(image);
-      }
+      const cover = photo(round.image, `Клавиши ${set.name}, R${round.number}`);
       info.append(palette);
-      tile.append(cover, info);
+      const open = element("button", "", "tile-open");
+      open.type = "button";
+      open.setAttribute("aria-label", `Открыть ${set.name}, R${round.number}`);
+      open.onclick = () => openSet(set, round, open);
+      tile.append(cover, info, open);
     } else {
       tile.append(palette, info);
     }
@@ -313,7 +359,7 @@ ui.pivot.onclick = event => {
 };
 mobile.addEventListener("change", layout);
 document.addEventListener("keydown", event => {
-  if (ui.dialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
+  if (!ui.detail.hidden || ui.dialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
     cycle(event.key === "ArrowLeft" ? -1 : 1);
@@ -333,7 +379,149 @@ ui.workspace.addEventListener("touchend", event => {
   }
   start = null;
 }, {passive: true});
+function photo(url, alt) {
+  const cover = element("div", "", "tile-cover");
+  const placeholder = element("span", "Фото недоступно");
+  cover.append(placeholder);
+  if (url) {
+    const image = element("img");
+    image.alt = alt;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.onload = () => { placeholder.hidden = true; };
+    image.onerror = () => { image.remove(); };
+    image.src = url;
+    cover.append(image);
+  }
+  return cover;
+}
+
+let catalogPosition;
+let activeSet;
+const tabs = [ui["round-tab"], ui["kit-tab"]];
+
+function showSection(index, focus = false) {
+  tabs.forEach((tab, position) => {
+    const selected = position === index;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    ui[tab.getAttribute("aria-controls")].hidden = !selected;
+  });
+  if (focus) tabs[index].focus();
+}
+
+function loadRound(round) {
+  for (const button of ui["round-pick"].children) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.round) === round.number));
+  }
+  const label = `R${round.number}`;
+  ui["round-title"].textContent = round.year ? `${label} · ${round.year}` : label;
+  ui["round-designer"].textContent = round.designer ? `Дизайнер: ${round.designer}` : "";
+  ui["round-cover"].replaceChildren(photo(round.image, `${activeSet.name} ${label}`));
+  ui["kit-title"].textContent = `Киты ${label}`;
+  ui["kit-status"].textContent = round.kits.length ? `Китов: ${round.kits.length}` : "Список китов недоступен.";
+  ui["kit-grid"].replaceChildren(...round.kits.map(kit => {
+    const card = element("article");
+    const title = element("h3", kit.name);
+    if (!kit.image) {
+      card.append(photo(null, ""), title);
+      return card;
+    }
+    const button = element("button", "", "kit-preview");
+    button.type = "button";
+    button.setAttribute("aria-label", `Увеличить фото: ${kit.name}`);
+    const caption = element("span", kit.name);
+    caption.style.display = "block";
+    caption.style.padding = "10px 12px";
+    button.append(photo(kit.image, ""), caption);
+    button.onclick = () => {
+      ui["preview-title"].textContent = kit.name;
+      ui["preview-cover"].replaceChildren(photo(kit.image, `${activeSet.name} ${label} · ${kit.name}`));
+      ui["kit-dialog"].showModal();
+    };
+    card.append(button);
+    return card;
+  }));
+}
+
+function enterSet(set, round) {
+  activeSet = set;
+  ui.catalog.hidden = true;
+  ui.switcher.hidden = true;
+  ui.detail.hidden = false;
+  ui["set-title"].textContent = set.name;
+  ui["round-pick"].replaceChildren(...set.rounds.map(option => {
+    const button = element("button", option.year ? `R${option.number} · ${option.year}` : `R${option.number}`);
+    button.type = "button";
+    button.dataset.round = option.number;
+    button.onclick = () => {
+      loadRound(option);
+      history.replaceState({...history.state, round: option.number}, "");
+    };
+    return button;
+  }));
+  loadRound(round);
+  showSection(0);
+  window.scrollTo(0, 0);
+  ui["set-title"].focus({preventScroll: true});
+}
+
+function openSet(set, round, trigger) {
+  catalogPosition = {scroll: window.scrollY, trigger};
+  history.pushState({set: set.id, round: round.number}, "", "#set-" + set.id);
+  enterSet(set, round);
+}
+
+function returnToCatalog() {
+  if (ui["kit-dialog"].open) ui["kit-dialog"].close();
+  ui.detail.hidden = true;
+  ui.catalog.hidden = false;
+  ui.switcher.hidden = false;
+  const target = catalogPosition?.trigger?.isConnected ? catalogPosition.trigger : ui["results-title"];
+  target.focus({preventScroll: true});
+  window.scrollTo(0, catalogPosition?.scroll || 0);
+}
+
+ui["back-catalog"].onclick = () => history.back();
+ui["close-preview"].onclick = () => ui["kit-dialog"].close();
+ui["show-kits"].onclick = () => showSection(1, true);
+tabs.forEach((tab, index) => {
+  tab.onclick = () => showSection(index);
+  tab.onkeydown = event => {
+    const next = {ArrowLeft: 0, ArrowRight: 1, Home: 0, End: 1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    showSection(next, true);
+  };
+});
+window.addEventListener("popstate", event => {
+  const set = sets.find(item => item.id === event.state?.set);
+  if (set) {
+    enterSet(set, set.rounds.find(round => round.number === event.state.round) || set.rounds[0]);
+  } else if (!ui.detail.hidden) {
+    returnToCatalog();
+  }
+});
+let detailTouch;
+ui["detail-panels"].addEventListener("touchstart", event => {
+  detailTouch = event.touches.length === 1 ? event.touches[0] : null;
+}, {passive: true});
+ui["detail-panels"].addEventListener("touchcancel", () => { detailTouch = null; });
+ui["detail-panels"].addEventListener("touchend", event => {
+  if (!detailTouch || !mobile.matches) return;
+  const end = event.changedTouches[0];
+  const dx = end.clientX - detailTouch.clientX;
+  const dy = end.clientY - detailTouch.clientY;
+  detailTouch = null;
+  if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) showSection(dx < 0 ? 1 : 0);
+}, {passive: true});
+history.scrollRestoration = "manual";
 setVariant(new URLSearchParams(location.search).get("variant") || "A");
+if (location.hash.startsWith("#set-")) {
+  const url = new URL(location.href);
+  url.hash = "";
+  history.replaceState(null, "", url);
+}
 </script>
 </body>
 </html>
