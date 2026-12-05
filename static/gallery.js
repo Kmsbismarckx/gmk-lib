@@ -1,7 +1,4 @@
 function initializeGalleryContent(content) {
-  const sortSubmit = content.querySelector('.results-sort button');
-  if (sortSubmit) sortSubmit.hidden = true;
-
   initializeArt(content);
 
   const share = content.querySelector('[data-share]');
@@ -47,7 +44,8 @@ if (filters) {
   const previewFallback = previewButton.textContent;
 
   let displayedUrl = location.href;
-  let applied = new URLSearchParams(new FormData(document.querySelector('.results-sort')));
+  let applied = new URLSearchParams(new FormData(filters));
+  normalizeQuery(applied);
   let requested = new URLSearchParams(applied);
   let pendingCatalogRequest;
   let searchTimer;
@@ -84,18 +82,19 @@ if (filters) {
 
       const page = new DOMParser().parseFromString(markup, 'text/html');
       const results = page.querySelector('.results');
-      if (!results) throw new Error('Missing catalog results');
+      const responseFilters = page.querySelector('#catalog-filters');
+      if (!results || !responseFilters) throw new Error('Missing catalog content');
       if (url.href !== location.href) {
         if (panel.open) history.replaceState(history.state, '', url);
         else history.pushState(null, '', url);
       }
       displayedUrl = location.href;
-      applied = new URLSearchParams(new FormData(results.querySelector('.results-sort')));
+      applied = new URLSearchParams(new FormData(responseFilters));
+      normalizeQuery(applied);
       requested = new URLSearchParams(applied);
-      filters.elements.sort.value = applied.get('sort');
       const restoreFocus = focus && document.activeElement === focus;
       document.querySelector('.results').replaceWith(results);
-      if (restoreFocus) results.querySelector(focus.name === 'sort' ? '[name="sort"]' : '#results-title').focus();
+      if (restoreFocus) results.querySelector('#results-title').focus();
       initializeGalleryContent(results);
       if (panel.open) updatePreview();
       else restoreFilterControls(applied);
@@ -113,6 +112,7 @@ if (filters) {
 
   function restoreFilterControls(values) {
     filters.elements.year.value = values.get('year') ?? '';
+    filters.elements.sort.value = values.get('sort') ?? 'new';
     matchSelect.value = values.get('match') ?? 'any';
     const colors = new Set(values.getAll('color'));
     for (const input of filters.querySelectorAll('[name="color"]')) {
@@ -121,10 +121,10 @@ if (filters) {
     updateColorMode();
   }
 
-  function applyPalette(query, palette) {
-    for (const name of ['year', 'color', 'match']) {
+  function applyFilterDraft(query, draft) {
+    for (const name of ['year', 'color', 'match', 'sort']) {
       query.delete(name);
-      for (const value of palette.getAll(name)) query.append(name, value);
+      for (const value of draft.getAll(name)) query.append(name, value);
     }
   }
 
@@ -144,7 +144,7 @@ if (filters) {
     const controller = new AbortController();
     pendingPreview = controller;
     const query = new URLSearchParams(applied);
-    applyPalette(query, new FormData(filters));
+    applyFilterDraft(query, new FormData(filters));
     if (resetDraftSearch) query.delete('q');
     normalizeQuery(query);
     const url = catalogUrl(query);
@@ -185,6 +185,7 @@ if (filters) {
     openButton.hidden = false;
     openButton.setAttribute('aria-expanded', 'false');
     closeButton.hidden = false;
+    filters.querySelector('[data-inline-filter-submit]').hidden = true;
     previewButton.parentElement.hidden = false;
 
     openButton.addEventListener('click', () => {
@@ -197,7 +198,7 @@ if (filters) {
       history.back();
     });
     resetButton.addEventListener('click', () => {
-      restoreFilterControls(new FormData());
+      restoreFilterControls(new URLSearchParams({ sort: filters.elements.sort.value }));
       resetDraftSearch = true;
       updatePreview();
     });
@@ -205,7 +206,7 @@ if (filters) {
       if (!panel.open) return;
       event.preventDefault();
       if (submittedDraft) return;
-      submittedDraft = { palette: new FormData(filters), clearSearch: resetDraftSearch };
+      submittedDraft = { values: new FormData(filters), clearSearch: resetDraftSearch };
       history.back();
     });
     if (history.state?.catalogFilters) openPanel();
@@ -239,7 +240,7 @@ if (filters) {
         if (location.href !== displayedUrl) history.replaceState(null, '', displayedUrl);
         if (draft) {
           const query = new URLSearchParams(requested);
-          applyPalette(query, draft.palette);
+          applyFilterDraft(query, draft.values);
           if (draft.clearSearch) {
             clearTimeout(searchTimer);
             search.value = '';
@@ -276,13 +277,5 @@ if (filters) {
       for (const name of ['q', 'year', 'color', 'match']) query.delete(name);
     } else query.delete(action);
     navigateCatalog(query, link);
-  });
-
-  document.addEventListener('change', (event) => {
-    const sort = event.target;
-    if (sort.name !== 'sort' || !sort.closest('.results-sort')) return;
-    const query = new URLSearchParams(requested);
-    query.set('sort', sort.value);
-    navigateCatalog(query, sort);
   });
 }
