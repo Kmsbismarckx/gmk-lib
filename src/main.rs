@@ -53,7 +53,6 @@ struct Card<'a> {
     image: Option<&'a str>,
     selected: &'a Round,
     href: String,
-    rounds: Vec<RoundLink>,
 }
 
 struct RoundLink {
@@ -186,9 +185,6 @@ async fn gallery(State(app): State<Arc<App>>, RawQuery(raw): RawQuery) -> Respon
             image: entry.shown.images.first().map(String::as_str),
             selected: entry.shown,
             href: round_link(entry.set, entry.shown, &query),
-            rounds: round_links(entry.set, &query, |round| {
-                entry.rounds.iter().any(|matched| matched.id == round.id)
-            }),
         })
         .collect();
     render(Gallery {

@@ -21,6 +21,23 @@ async function main() {
     const show = (count) => panel.getByRole('button', { name: `Show ${count} sets`, exact: true });
     const results = (count) => page.getByText(`${count} / 27 matching sets`, { exact: true });
     const query = () => new URL(page.url()).searchParams;
+    await page.setViewportSize({ width: 600, height: 844 });
+    await page.goto(base);
+    const cards = page.getByRole('article');
+    const first = await cards.nth(0).boundingBox();
+    const second = await cards.nth(1).boundingBox();
+    assert.ok(first && second && first.x === second.x && second.y >= first.y + first.height);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    assert.ok(await page.evaluate(() => window.scrollY > window.innerHeight));
+    const filterButton = await open.boundingBox();
+    assert.ok(filterButton && filterButton.y >= 0 && filterButton.y + filterButton.height <= 844);
+    await open.tap();
+    await panel.waitFor();
+    await panel.getByRole('button', { name: 'Close filters' }).tap();
+    await panel.waitFor({ state: 'hidden' });
+
+    await page.setViewportSize({ width: 390, height: 844 });
     const start = new URL('/?q=Demo&color=blue&year=2021&sort=az&page=2', base);
     await page.goto(start.href);
     await results(26).waitFor();

@@ -7,7 +7,7 @@
       <p>{{ labels["intro"] }}</p>
     </section>
     <div class="catalog">
-      <div class="catalog-sidebar">
+      <div class="catalog-controls">
         <label class="field catalog-search">{{ labels["search"] }}
           <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
         </label>
@@ -92,24 +92,25 @@
         <div class="gallery">
           {% for card in cards %}
           <article class="card" data-set="{{ card.name }}" data-round="{{ card.selected.number }}">
-            <a class="card-main" href="{{ card.href }}">
+            <a class="card-main" href="{{ card.href }}" data-catalog-round>
               <div class="art">
-                <div class="placeholder"><strong>{{ card.name }} · R{{ card.selected.number }}</strong><span>{{ labels["image_pending"] }}</span></div>
+                <div class="placeholder"><span>{{ labels["image_pending"] }}</span></div>
                 {% if let Some(image) = card.image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async">{% endif %}
               </div>
-              <div class="card-title"><h3>{{ card.name }}</h3>
-                <span class="swatches">
+              <div class="card-info">
+                <div class="card-title">
+                  <h3>{{ card.name }}</h3>
+                  <span class="card-round">R{{ card.selected.number }}</span>
+                </div>
+                {% if !card.selected.palette.is_empty() %}
+                <div class="card-palette">
                   {% for swatch in card.selected.palette %}
-                  <span class="swatch" role="img" aria-label="{{ labels[swatch.color.as_str()] }}" title="{{ labels[swatch.color.as_str()] }}" style="--swatch:{{ swatch.hex }}"></span>
+                  <span><span class="swatch" aria-hidden="true" style="--swatch:{{ swatch.hex }}"></span>{{ labels[swatch.color.as_str()] }}</span>
                   {% endfor %}
-                </span>
+                </div>
+                {% endif %}
               </div>
             </a>
-            <nav class="rounds" aria-label="{{ labels["rounds"] }} · {{ card.name }}">
-              {% for round in card.rounds %}
-              <a class="round{% if round.active %} match{% endif %}" href="{{ round.href }}"{% if round.active %} data-matched{% endif %}>R{{ round.number }}</a>
-              {% endfor %}
-            </nav>
           </article>
           {% endfor %}
         </div>

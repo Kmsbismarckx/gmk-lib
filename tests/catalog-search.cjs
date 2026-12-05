@@ -20,11 +20,12 @@ async function main() {
       const bounds = await search.boundingBox();
       const results = await page.getByRole('heading', { name: 'Sets', exact: true }).boundingBox();
       assert.ok(bounds && results);
+      assert.ok(bounds.y + bounds.height < results.y);
       if (width > 750) {
         const colors = await page.getByRole('group', { name: 'Main colors' }).boundingBox();
-        assert.ok(colors && bounds.x + bounds.width < results.x && bounds.y < colors.y);
-      } else {
-        assert.ok(bounds.y + bounds.height < results.y);
+        const year = await page.getByRole('combobox', { name: 'Group buy year' }).boundingBox();
+        assert.ok(colors && bounds.y < colors.y && colors.y + colors.height < results.y);
+        assert.ok(year && year.y + year.height < results.y);
       }
 
       const now = new Date();
