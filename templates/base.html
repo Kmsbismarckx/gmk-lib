@@ -16,17 +16,50 @@
       <a class="brand" href="/">{{ labels["brand"] }}</a>
       <div class="mast-actions">
         <a class="mast-link" href="/">{{ labels["catalog"] }}</a>
-        <label class="theme-control" hidden>{{ labels["theme"] }}
-          <select id="theme-select">
-            <option value="light">{{ labels["theme_light"] }}</option>
-            <option value="dark">{{ labels["theme_dark"] }}</option>
-            <option value="dracula">{{ labels["theme_dracula"] }}</option>
-            <option value="tokyo-night">{{ labels["theme_tokyo_night"] }}</option>
-          </select>
-        </label>
       </div>
     </div>
   </header>
   {% block content %}{% endblock %}
+  <dialog class="app-sheet" id="settings-dialog" aria-labelledby="settings-title">
+    <section class="sheet-content" data-settings-main>
+      {% let sheet_title_id = "settings-title" %}
+      {% let sheet_title = labels["settings"] %}
+      {% let sheet_close = labels["close_settings"] %}
+      {% include "sheet-heading.html" %}
+      <label class="field">{{ labels["theme"] }}
+        <select id="theme-select">
+          <option value="light">{{ labels["theme_light"] }}</option>
+          <option value="dark">{{ labels["theme_dark"] }}</option>
+          <option value="dracula">{{ labels["theme_dracula"] }}</option>
+          <option value="tokyo-night">{{ labels["theme_tokyo_night"] }}</option>
+        </select>
+      </label>
+      <div class="field">
+        <span id="tile-color-label">{{ labels["tile_color"] }}</span>
+        <button type="button" class="quiet settings-option" data-open-tile-color aria-labelledby="tile-color-label current-tile-color">
+          <span class="settings-sample" data-current-sample data-tile-color="auto" aria-hidden="true"></span>
+          <span id="current-tile-color">{{ labels["tile_color_auto"] }}</span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
+    <section class="sheet-content" data-settings-colors hidden>
+      <button type="button" class="quiet settings-back" data-back-settings><span aria-hidden="true">←</span> {{ labels["back_to_settings"] }}</button>
+      <div class="sheet-heading">
+        <h2 id="tile-color-title">{{ labels["tile_color"] }}</h2>
+      </div>
+      <fieldset aria-labelledby="tile-color-title">
+        <div class="color-options">
+          {% for color in ["auto", "blue", "teal", "green", "purple", "pink", "orange", "red"] %}
+            <label class="color-option" data-tile-color="{{ color }}">
+              <input type="radio" name="tile-color" value="{{ color }}"{% if *color == "auto" %} checked{% endif %}>
+              <span class="color-sample" aria-hidden="true"></span>
+              <span class="color-name">{% if *color == "auto" %}{{ labels["tile_color_auto"] }}{% else %}{{ labels[*color] }}{% endif %}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    </section>
+  </dialog>
 </body>
 </html>

@@ -21,18 +21,15 @@ async function main() {
       const results = await page.getByRole('heading', { name: 'Sets', exact: true }).boundingBox();
       assert.ok(bounds && results);
       assert.ok(bounds.y + bounds.height < results.y);
-      if (width > 750) {
-        const colors = await page.getByRole('group', { name: 'Main colors' }).boundingBox();
-        const year = await page.getByRole('combobox', { name: 'Group buy year' }).boundingBox();
-        assert.ok(colors && year && bounds.y + bounds.height < colors.y);
-        if (width > 900) {
-          assert.ok(colors.x + colors.width < results.x);
-          assert.ok(year.x + year.width < results.x);
-        } else {
-          assert.ok(colors.y + colors.height < results.y);
-          assert.ok(year.y + year.height < results.y);
-        }
-      }
+      assert.equal(await page.getByRole('group', { name: 'Main colors' }).count(), 0);
+      const filterButton = page.getByRole('button', { name: 'Filters', exact: true });
+      const filterBounds = await filterButton.boundingBox();
+      assert.ok(filterBounds && filterBounds.y > 820);
+      await filterButton.click();
+      const dialog = page.getByRole('dialog', { name: 'Filters' });
+      await dialog.getByRole('group', { name: 'Main colors' }).waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
 
       const now = new Date();
       await page.clock.install({ time: now });

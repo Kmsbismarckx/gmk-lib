@@ -26,7 +26,8 @@ async function main() {
     const cards = page.getByRole('article');
     const first = await cards.nth(0).boundingBox();
     const second = await cards.nth(1).boundingBox();
-    assert.ok(first && second && first.x === second.x && second.y >= first.y + first.height);
+    assert.ok(first && second && first.y === second.y && second.x > first.x);
+    assert.deepEqual([first.width, first.height], [second.width, second.height]);
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     assert.ok(await page.evaluate(() => window.scrollY > window.innerHeight));
@@ -66,6 +67,8 @@ async function main() {
     assert.equal(query().get('match'), 'all');
     assert.equal(await page.locator('.card').getAttribute('data-set'), 'Demo Orbit');
 
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    assert.ok(await page.getByRole('searchbox').evaluate(input => input === document.activeElement));
     await page.getByRole('searchbox').fill('Orbit');
     await page.getByRole('searchbox').press('Enter');
     await page.getByText('Search: Orbit', { exact: true }).waitFor();

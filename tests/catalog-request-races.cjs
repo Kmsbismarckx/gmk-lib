@@ -40,7 +40,9 @@ async function liveControls(page) {
   const held = await delayCatalogRequest(page, (query) => query.has('color') && !query.has('sort'));
   const sort = await delayCatalogRequest(page, (query) => query.has('sort') && !query.has('q'));
   try {
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Blue' }).check();
+    await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: /^Show/ }).click();
     await held.waitForRequest();
     await page.getByRole('combobox', { name: 'Sort by' }).selectOption('az');
     await sort.waitForRequest();

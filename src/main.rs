@@ -9,6 +9,7 @@ use std::{
 use askama::Template;
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{Path, RawQuery, State},
     http::{StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -57,6 +58,7 @@ struct Card<'a> {
 
 struct RoundLink {
     number: u16,
+    year: Option<u16>,
     active: bool,
     href: String,
 }
@@ -80,6 +82,7 @@ fn round_links(set: &Set, query: &str, active: impl Fn(&Round) -> bool) -> Vec<R
         .into_iter()
         .map(|round| RoundLink {
             number: round.number,
+            year: round.year,
             active: active(round),
             href: round_link(set, round, query),
         })
@@ -212,16 +215,15 @@ struct Detail<'a> {
     selected: &'a Round,
     rounds: Vec<RoundLink>,
     back: String,
-    overview: String,
+    kits_url: String,
     kit_links: Vec<KitLink<'a>>,
     kit: Option<&'a catalog::Kit>,
-    images: &'a [String],
+    round_images: Vec<&'a String>,
 }
 
 struct KitLink<'a> {
     name: &'a str,
     href: String,
-    active: bool,
     image: Option<&'a str>,
 }
 
@@ -270,21 +272,25 @@ fn detail(app: &App, id: &str, round: Option<&str>, query: &str) -> Response {
         .map(|option| KitLink {
             name: &option.name,
             href: format!("{overview}{delimiter}kit={}", option.position),
-            active: kit_position == Some(option.position),
             image: option.images.first().map(String::as_str),
         })
         .collect();
-    let images = kit.map_or(selected.images.as_slice(), |kit| kit.images.as_slice());
+    let kit_images: BTreeSet<_> = selected.kits.iter().flat_map(|kit| &kit.images).collect();
+    let round_images = selected
+        .images
+        .iter()
+        .filter(|image| !kit_images.contains(image))
+        .collect();
     render(Detail {
         labels: &app.labels,
         set,
         selected,
         back,
         rounds: round_links(set, &from, |round| round.id == selected.id),
-        overview,
+        kits_url: format!("{overview}{delimiter}view=kits#kits"),
         kit_links,
         kit,
-        images,
+        round_images,
     })
 }
 
@@ -313,7 +319,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .or_insert_with(|| swatch.color.replace('-', " "));
     }
     let app = Arc::new(App { sets, labels });
-    let router = Router::new()
+    let mut router = Router::new()
         .route("/", get(gallery))
         .route("/catalog/count", get(gallery_count))
         .route("/sets/{id}", get(set_page))
@@ -364,6 +370,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .with_state(app);
+    let font_dir = std::env::var_os("GMK_FONT_DIR").unwrap_or_else(|| ".".into());
+    for name in ["SegoeWP.ttf", "SegoeWP-Light.ttf", "SegoeWP-Semibold.ttf"] {
+        if let Ok(font) = std::fs::read(FsPath::new(&font_dir).join(name)) {
+            let font = Bytes::from(font);
+            router = router.route(
+                &format!("/fonts/{name}"),
+                get(move || async move { ([(header::CONTENT_TYPE, "font/ttf")], font) }),
+            );
+        }
+    }
     let bind = std::env::var("GMK_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into());
     let listener = tokio::net::TcpListener::bind(bind).await?;
     println!("GMK Library · http://{}", listener.local_addr()?);

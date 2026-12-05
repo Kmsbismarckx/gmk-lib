@@ -17,6 +17,14 @@ async function main() {
     const next = page.getByRole('link', { name: 'Next', exact: true });
     const orbit = page.locator('.card[data-set="Demo Orbit"]');
     const count = (matched) => page.getByText(`${matched} / 27 matching sets`, { exact: true });
+    const filters = page.getByRole('button', { name: 'Filters', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Filters' });
+    async function applyFilters(edit) {
+      await filters.click();
+      await edit();
+      await dialog.getByRole('button', { name: /^Show/ }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    }
 
     await mockCatalogImages(page);
 
@@ -37,16 +45,20 @@ async function main() {
     assert.ok(Math.abs((await broken.locator('.art').boundingBox()).height - imageHeight) < 1);
     assert.ok(Math.abs((await withoutImage.locator('.art').boundingBox()).height - imageHeight) < 1);
 
-    assert.ok(await matchMode.isHidden());
-
-    await color('Blue').check();
+    assert.equal(await color('Blue').count(), 0);
+    const filterBounds = await filters.boundingBox();
+    assert.ok(filterBounds.y > 820);
+    await applyFilters(async () => {
+      assert.ok(await matchMode.isHidden());
+      await color('Blue').check();
+    });
     await count(26).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('color'), 'blue');
     assert.equal(await orbit.getAttribute('data-round'), '2');
     assert.equal(await orbit.count(), 1);
     await orbit.getByText('Purple', { exact: true }).waitFor();
     await orbit.getByText('White', { exact: true }).waitFor();
-    await orbit.getByText('R2', { exact: true }).waitFor();
+    await orbit.getByText(/^R2 · \d{4}$/).waitFor();
     assert.equal(await orbit.getByRole('link').count(), 1);
     assert.equal(await orbit.locator('img').getAttribute('src'), 'https://example.com/demo-orbit/r2.png');
     await next.click();
@@ -56,42 +68,51 @@ async function main() {
     await page.waitForURL(/page=2/);
     assert.equal(new URL(page.url()).searchParams.get('color'), 'blue');
 
-    await color('Green').check();
+    await applyFilters(() => color('Green').check());
     await count(27).waitFor();
     assert.equal(new URL(page.url()).searchParams.has('page'), false);
+    await filters.click();
     assert.equal(await matchMode.inputValue(), 'any');
-    await matchMode.selectOption('all');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await applyFilters(() => matchMode.selectOption('all'));
     await count(0).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('match'), 'all');
-    await color('Green').uncheck();
+    await applyFilters(() => color('Green').uncheck());
     await count(26).waitFor();
     assert.ok(await matchMode.isHidden());
     assert.equal(new URL(page.url()).searchParams.has('match'), false);
-    await color('Green').check();
+    await applyFilters(() => color('Green').check());
     await count(27).waitFor();
+    await filters.click();
     assert.equal(await matchMode.inputValue(), 'any');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
 
     await page.goto(new URL('/?color=purple&color=white&match=all&year=2024', base).href);
     await count(1).waitFor();
     assert.equal(await orbit.getAttribute('data-round'), '2');
+    await filters.click();
     assert.ok(await color('Purple').isChecked());
     assert.ok(await color('White').isChecked());
     assert.equal(await matchMode.inputValue(), 'all');
     assert.equal(await year.inputValue(), '2024');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
     await orbit.getByRole('link').focus();
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/sets\/demo-orbit\/r2\?/);
     await page.locator('img[src="https://example.com/demo-orbit/r2.png"]').first().waitFor();
     await page.getByRole('link', { name: 'Back to catalog' }).click();
     await count(1).waitFor();
-    await year.selectOption('2021');
+    await applyFilters(() => year.selectOption('2021'));
     await count(0).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('year'), '2021');
 
     await page.goto(new URL('/?color=blue&year=2021&q=Orbit', base).href);
     const r1Link = orbit.getByRole('link');
     await r1Link.getByText('Blue', { exact: true }).waitFor();
-    await r1Link.getByText('R1', { exact: true }).waitFor();
+    await r1Link.getByText(/^R1 · \d{4}$/).waitFor();
     assert.equal(await r1Link.locator('img').getAttribute('src'), 'https://example.com/demo-orbit/r1.png');
     await r1Link.click();
     await page.waitForURL(/\/sets\/demo-orbit\/r1\?/);

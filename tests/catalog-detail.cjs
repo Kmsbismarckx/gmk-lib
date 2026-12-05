@@ -9,7 +9,7 @@ const base = process.argv[2] ?? 'http://127.0.0.1:3000';
 async function main() {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 740 }]) {
+    for (const viewport of [{ width: 1280, height: 480 }, { width: 390, height: 520 }]) {
       const page = await browser.newPage({ viewport, isMobile: viewport.width < 750 });
       page.setDefaultTimeout(5000);
       if (viewport.width < 750) {
@@ -40,10 +40,11 @@ async function main() {
       await round.press('Enter');
       await page.waitForURL(/\/demo-orbit\/r2/);
       await page.getByRole('heading', { name: 'Demo Orbit' }).waitFor();
-      const kitsJump = page.getByRole('link', { name: 'Kits', exact: true });
+      const kitsJump = page.getByRole('tab', { name: 'Kits', exact: true });
       const firstImage = page.getByRole('img', { name: 'Demo Orbit R2', exact: true });
       await firstImage.waitFor();
       assert.equal(await firstImage.getAttribute('src'), 'https://example.com/demo-orbit/r2.png');
+      assert.equal(await page.locator('#round-panel img[src$="/spacebars.png"]').count(), 0);
       await page.getByRole('button', { name: 'Image 2', exact: true }).press('Enter');
       await page.getByRole('img', { name: 'Demo Orbit R2, image 2', exact: true }).waitFor();
       await kitsJump.press('Enter');
@@ -53,24 +54,34 @@ async function main() {
       const preview = kit.locator('img');
       await preview.waitFor();
       assert.equal(await preview.getAttribute('src'), 'https://example.com/demo-orbit/spacebars.png');
-      const imageBounds = await page.getByRole('img', { name: 'Demo Orbit R2, image 2', exact: true }).boundingBox();
-      const kitBounds = await kit.boundingBox();
-      if (viewport.width < 750) assert.ok(kitBounds.y > imageBounds.y + imageBounds.height);
-      else assert.ok(kitBounds.x > imageBounds.x + imageBounds.width);
+      const previewBounds = await preview.boundingBox();
+      assert.ok(await page.locator('[data-round-panel]').isHidden());
+      assert.equal(await kitsJump.getAttribute('aria-selected'), 'true');
+      assert.ok(await kit.boundingBox());
 
       await kit.press('Enter');
       await page.waitForURL(/kit=1/);
       await page.getByRole('heading', { name: 'Spacebars', exact: true }).waitFor();
       const enlarged = page.getByRole('img', { name: 'Demo Orbit R2 · Spacebars', exact: true });
       assert.equal(await enlarged.getAttribute('src'), 'https://example.com/demo-orbit/spacebars.png');
-      assert.ok((await enlarged.boundingBox()).width > (await preview.boundingBox()).width);
+      assert.ok((await enlarged.boundingBox()).width > previewBounds.width);
+      assert.equal(await page.locator('.kit-preview').count(), 0);
+      await page.getByRole('link', { name: 'Back to kits' }).click();
+      await kit.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('kit'), null);
+      assert.equal(new URL(page.url()).searchParams.get('from'), 'q=demo&color=blue&sort=za&page=2');
+      assert.equal(await kitsJump.getAttribute('aria-selected'), 'true');
+      await kitsJump.focus();
+      await page.keyboard.press('ArrowLeft');
+      assert.ok(await page.locator('[data-kit-panel]').isHidden());
+      await firstImage.waitFor();
       await page.getByRole('link', { name: 'R1', exact: true }).click();
       await page.waitForURL(/\/demo-orbit\/r1/);
       const switched = new URL(page.url());
       assert.equal(switched.searchParams.get('kit'), null);
       assert.equal(switched.searchParams.get('from'), 'q=demo&color=blue&sort=za&page=2');
       await page.getByText('2021-05-01', { exact: true }).waitFor();
-      await page.getByText('Blue', { exact: true }).waitFor();
+      await page.getByRole('tabpanel', { name: 'Rounds' }).getByText('Blue', { exact: true }).waitFor();
       await page.getByRole('img', { name: 'Demo Orbit R1', exact: true }).waitFor();
       assert.equal(await page.getByRole('link', { name: 'Spacebars', exact: true }).count(), 0);
 
@@ -93,7 +104,7 @@ async function main() {
       await page.waitForURL(/\/demo-orbit\/r2$/);
       await page.getByRole('link', { name: 'R1', exact: true }).press('Enter');
       await page.waitForURL(/\/demo-orbit\/r1$/);
-      await page.getByRole('link', { name: 'Kits', exact: true }).press('Enter');
+      await page.getByRole('tab', { name: 'Kits', exact: true }).press('Enter');
       await page.getByRole('link', { name: 'Base', exact: true }).press('Enter');
       await page.waitForURL(/\?kit=0$/);
       await page.getByRole('link', { name: 'Back to catalog' }).press('Enter');
@@ -102,9 +113,10 @@ async function main() {
       assert.ok(await unfilteredRound.evaluate((link) => link === document.activeElement));
 
       await page.goto(new URL('/sets/demo-grove/r1', base).href);
-      await page.getByText('Image coming soon', { exact: true }).waitFor();
+      await page.locator('.detail-images').getByText('Image coming soon', { exact: true }).waitFor();
       assert.equal(await page.getByRole('img', { name: 'Demo Grove R1', exact: true }).count(), 0);
       await page.goto(new URL('/sets/demo-extra-01/r1', base).href);
+      await page.getByRole('tab', { name: 'Kits', exact: true }).click();
       await page.getByText('Kit information coming soon.').waitFor();
       await page.close();
     }
