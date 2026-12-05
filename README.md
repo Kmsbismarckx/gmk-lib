@@ -25,3 +25,8 @@ test ! -e data/demo.sqlite3 &&
 On subsequent runs, reuse the file with `GMK_DB_PATH=data/demo.sqlite3 cargo run --locked`. The demo records are fictional and use image placeholders.
 
 `data/schema.sql` initializes a new database with the current schema. Keep the working SQLite file and full source catalog outside Git. See [catalog sources](data/README.md) for provenance.
+
+## Operations
+
+- [Deploy and roll back GMK Library](docs/deployment.md)
+- [Host Round and Kit images with recorded permissions](docs/catalog-image-hosting.md)
