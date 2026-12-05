@@ -33,13 +33,15 @@ const filters = document.querySelector('.filters');
 
 if (filters) {
   const controls = filters.parentElement;
-  const desktop = matchMedia('(width > 750px)');
   const search = filters.elements.namedItem('q');
   const matchMode = filters.querySelector('[data-color-mode]');
   const matchSelect = matchMode.querySelector('select');
   const openButton = controls.querySelector('[data-mobile-filters]');
+  const mobileSearch = controls.querySelector('[data-mobile-search]');
+  mobileSearch.hidden = false;
+  mobileSearch.addEventListener('click', () => search.focus());
   const panel = controls.querySelector('.filter-dialog');
-  const closeButton = filters.querySelector('[data-close-filters]');
+  const closeButton = filters.querySelector('[data-close-sheet]');
   const resetButton = filters.querySelector('[data-reset-draft]');
   const previewButton = filters.querySelector('[data-filter-preview]');
   const previewFallback = previewButton.textContent;
@@ -164,6 +166,7 @@ if (filters) {
     restoreFilterControls(requested);
     panel.append(filters);
     panel.showModal();
+    openButton.setAttribute('aria-expanded', 'true');
     if (pendingCatalogRequest) updatePreview();
     else showPreview(document.querySelector('.results').dataset.matchedSets);
   }
@@ -171,14 +174,16 @@ if (filters) {
   function closePanel() {
     pendingPreview?.abort();
     panel.close();
+    openButton.setAttribute('aria-expanded', 'false');
     controls.insertBefore(filters, panel);
     restoreFilterControls(requested);
     openButton.focus();
   }
 
   if (typeof panel.showModal === 'function') {
-    controls.dataset.mobilePanel = '';
+    controls.dataset.filterPanel = '';
     openButton.hidden = false;
+    openButton.setAttribute('aria-expanded', 'false');
     closeButton.hidden = false;
     previewButton.parentElement.hidden = false;
 
@@ -203,10 +208,7 @@ if (filters) {
       submittedDraft = { palette: new FormData(filters), clearSearch: resetDraftSearch };
       history.back();
     });
-    desktop.addEventListener('change', () => {
-      if (desktop.matches && panel.open) history.back();
-    });
-    if (history.state?.catalogFilters && !desktop.matches) openPanel();
+    if (history.state?.catalogFilters) openPanel();
   }
 
   search.addEventListener('input', (event) => {
@@ -224,11 +226,7 @@ if (filters) {
     if (event.target.name === 'color') updateColorMode();
     if (!['color', 'year', 'match'].includes(event.target.name)) return;
     if (panel.open) updatePreview();
-    else if (desktop.matches) {
-      const query = new URLSearchParams(requested);
-      applyPalette(query, new FormData(filters));
-      navigateCatalog(query);
-    }
+
   });
 
   window.addEventListener('popstate', () => {
@@ -252,7 +250,7 @@ if (filters) {
         return;
       }
     }
-    if (history.state?.catalogFilters && !desktop.matches && location.href === displayedUrl) {
+    if (history.state?.catalogFilters && location.href === displayedUrl) {
       openPanel();
     }
     if (location.href !== displayedUrl) {

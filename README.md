@@ -12,6 +12,8 @@ cargo run --locked
 
 Open <http://127.0.0.1:3000>. Set `GMK_DB_PATH` to use a different catalog file and `GMK_BIND` to change the listen address. Restart the server after updating the database so it reloads the catalog.
 
+The app loads Segoe WP from `SegoeWP.ttf`, `SegoeWP-Light.ttf`, and `SegoeWP-Semibold.ttf` in the working directory. Set `GMK_FONT_DIR` to use another directory. When the files are absent, the interface uses the system font stack.
+
 ## Run with demo data
 
 With the SQLite command-line tool installed, create a new demo database and point the server at it:

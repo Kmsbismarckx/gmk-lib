@@ -3,68 +3,67 @@
 {% block scripts %}<script src="/detail.js" defer></script>{% endblock %}
 {% block content %}
   <main class="shell detail">
-    <a class="back" href="{{ back }}" data-back-to-catalog>{{ labels["back"] }}</a>
+    <div class="app-bar detail-app-bar">
+      <a class="back detail-back" href="{{ back }}" data-back-to-catalog><span class="app-icon" aria-hidden="true">←</span>{{ labels["back"] }}</a>
+      {% include "settings-button.html" %}
+    </div>
     <header class="detail-head">
       <h1>{{ set.name }}</h1>
-      <div class="round-actions">
+      <nav class="detail-pivot" aria-label="{{ set.name }}" data-detail-pivot>
+        <a id="round-tab" href="#rounds" data-detail-section>{{ labels["rounds"] }}</a>
+        <a id="kit-tab" href="#kits" data-detail-section>{{ labels["kits"] }}</a>
+      </nav>
+    </header>
+    <div class="detail-layout" data-detail-layout>
+      <section class="round-panel" id="round-panel" data-round-panel aria-labelledby="rounds">
+        <h2 id="rounds" tabindex="-1" class="section-title">{{ labels["rounds"] }}</h2>
         <nav class="rounds" aria-label="{{ labels["rounds"] }}">
           {% for round in rounds %}
-            <a class="round{% if round.active %} match{% endif %}" href="{{ round.href }}" data-round-navigation{% if round.active %} aria-current="true"{% endif %}>R{{ round.number }}</a>
+            <a class="round{% if round.active %} match{% endif %}" href="{{ round.href }}" data-round-navigation aria-label="R{{ round.number }}"{% if round.active %} aria-current="true"{% endif %}>R{{ round.number }}{% if let Some(year) = round.year %}<span>{{ year }}</span>{% endif %}</a>
           {% endfor %}
         </nav>
-        <a href="#kits">{{ labels["kits"] }}</a>
-      </div>
-      <dl class="round-info">
-        {% if !selected.palette.is_empty() %}
-          <div><dt>{{ labels["colors"] }}</dt><dd class="palette">{% for swatch in selected.palette %}{% include "swatch.html" %}{% endfor %}</dd></div>
-        {% endif %}
-        {% if let Some(date) = selected.date %}
-          <div><dt>{{ labels["group_buy"] }}</dt><dd><time datetime="{{ date }}">{{ date }}</time></dd></div>
-        {% else if let Some(year) = selected.year %}
-          <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ year }}</dd></div>
-        {% endif %}
-        {% if !selected.designer.is_empty() %}
-          <div><dt>{{ labels["designer"] }}</dt><dd>{{ selected.designer }}</dd></div>
-        {% endif %}
-      </dl>
-    </header>
-    <div class="detail-layout">
-      <section class="detail-images" aria-label="{% if let Some(kit) = kit %}{{ kit.name }}{% else %}{{ labels["round_images"] }}{% endif %}">
-        {% if let Some(kit) = kit %}
-          <h2 class="kit-title">{{ kit.name }}</h2>
-          <a class="back" href="{{ overview }}" data-round-navigation>{{ labels["round_images"] }}</a>
-        {% endif %}
-        {% if images.is_empty() %}
-          <div class="art"><div class="placeholder"><span>{{ labels["image_pending"] }}</span></div></div>
-        {% else %}
-          {% for image in images %}
-            <div class="art" id="round-image-{{ loop.index }}">
-              <div class="placeholder"><span>{{ labels["image_pending"] }}</span></div>
-              <img src="{{ image }}" alt="{{ set.name }} R{{ selected.number }}{% if let Some(kit) = kit %} · {{ kit.name }}{% endif %}{% if !loop.first %}, {{ labels["image"]|lower }} {{ loop.index }}{% endif %}"{% if !loop.first %} loading="lazy"{% endif %} decoding="async">
-            </div>
-          {% endfor %}
-          {% if images.len() > 1 %}
-            <div class="image-picker" hidden>
-              {% for image in images %}
-                <button class="round" type="button" aria-controls="round-image-{{ loop.index }}">{{ labels["image"] }} {{ loop.index }}</button>
-              {% endfor %}
-            </div>
+        <dl class="round-info">
+          {% if !selected.palette.is_empty() %}
+            <div><dt>{{ labels["colors"] }}</dt><dd class="palette">{% for swatch in selected.palette %}{% include "swatch.html" %}{% endfor %}</dd></div>
           {% endif %}
-        {% endif %}
+          {% if let Some(date) = selected.date %}
+            <div><dt>{{ labels["group_buy"] }}</dt><dd><time datetime="{{ date }}">{{ date }}</time></dd></div>
+          {% else if let Some(year) = selected.year %}
+            <div><dt>{{ labels["group_buy"] }}</dt><dd>{{ year }}</dd></div>
+          {% endif %}
+          {% if !selected.designer.is_empty() %}
+            <div><dt>{{ labels["designer"] }}</dt><dd>{{ selected.designer }}</dd></div>
+          {% endif %}
+        </dl>
+        <div class="detail-images" aria-label="{{ labels["round_images"] }}">
+          {% if round_images.is_empty() && !selected.images.is_empty() %}
+            <p>{{ labels["round_images_in_kits"] }}</p>
+          {% else %}
+            {% call gallery(round_images, "round", "") %}{% endcall %}
+          {% endif %}
+        </div>
       </section>
-      <section class="kit-list">
+      <section class="kit-list" id="kit-panel" data-kit-panel aria-labelledby="kits">
         <h2 id="kits" tabindex="-1">{{ labels["kits"] }}</h2>
-        {% if kit_links.is_empty() %}
+        {% if let Some(kit) = kit %}
+          <div class="detail-images" data-kit-detail aria-label="{{ kit.name }}">
+            <a class="quiet kit-back" href="{{ kits_url }}" data-round-navigation><span aria-hidden="true">←</span> {{ labels["back_to_kits"] }}</a>
+            <h2 class="kit-title">{{ kit.name }}</h2>
+            {% call gallery(kit.images, "kit", kit.name) %}{% endcall %}
+          </div>
+        {% else if kit_links.is_empty() %}
           <p>{{ labels["no_kits"] }}</p>
         {% else %}
           <ul class="kits">
             {% for link in kit_links %}
-              <li><a class="kit-preview" href="{{ link.href }}" data-round-navigation{% if link.active %} aria-current="page"{% endif %}>
+              <li><a class="kit-preview" href="{{ link.href }}" data-round-navigation>
                 {% if let Some(image) = link.image %}
-                  <span class="art">
-                    <span class="placeholder" aria-hidden="true"><span>{{ labels["image_pending"] }}</span></span>
-                    <img src="{{ image }}" alt="" loading="lazy" decoding="async">
-                  </span>
+                <span class="art">
+                  <span class="placeholder" aria-hidden="true"><span>{{ labels["image_pending"] }}</span></span>
+                  <img src="{{ image }}" alt="" loading="lazy" decoding="async">
+                </span>
+                {% else %}
+                <span class="art"><span class="placeholder" aria-hidden="true"><span>{{ labels["image_pending"] }}</span></span></span>
                 {% endif %}
                 <span>{{ link.name }}</span>
               </a></li>
@@ -75,3 +74,23 @@
     </div>
   </main>
 {% endblock %}
+
+{% macro gallery(images, kind, kit_name) %}
+  {% if images.is_empty() %}
+    <div class="art"><div class="placeholder"><span>{{ labels["image_pending"] }}</span></div></div>
+  {% else %}
+    {% for image in images.iter() %}
+      <div class="art" id="{{ kind }}-image-{{ loop.index }}">
+        <div class="placeholder"><span>{{ labels["image_pending"] }}</span></div>
+        <img src="{{ image }}" alt="{{ set.name }} R{{ selected.number }}{% if kind == "kit" %} · {{ kit_name }}{% endif %}{% if !loop.first %}, {{ labels["image"]|lower }} {{ loop.index }}{% endif %}"{% if !loop.first %} loading="lazy"{% endif %} decoding="async">
+      </div>
+    {% endfor %}
+    {% if images.len() > 1 %}
+      <div class="image-picker" hidden>
+        {% for image in images.iter() %}
+          <button class="round" type="button" aria-controls="{{ kind }}-image-{{ loop.index }}">{{ labels["image"] }} {{ loop.index }}</button>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+{% endmacro %}

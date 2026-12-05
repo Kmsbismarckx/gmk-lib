@@ -6,7 +6,6 @@
     <section class="hero">
       <div>
         <h1>{{ labels["title"] }}</h1>
-        <p>{{ labels["intro"] }}</p>
       </div>
       <label class="field catalog-search">{{ labels["search"] }}
         <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
@@ -14,21 +13,24 @@
     </section>
     <div class="catalog">
       <div class="catalog-controls">
-        <button type="button" class="quiet" data-mobile-filters aria-haspopup="dialog" hidden>{{ labels["filters"] }}</button>
-        <form id="catalog-filters" class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
-          <div class="filter-heading">
-            <h2 id="filter-title">{{ labels["filters"] }}</h2>
-            <button type="button" class="quiet" data-close-filters aria-label="{{ labels["close_filters"] }}" hidden>×</button>
-          </div>
+        <div class="app-bar catalog-app-bar" role="group" aria-label="{{ labels["catalog"] }}">
+          <button type="button" class="quiet" data-mobile-search hidden><span class="app-icon search-icon" aria-hidden="true"></span>{{ labels["search"] }}</button>
+          <button type="button" class="quiet" data-mobile-filters aria-haspopup="dialog" hidden><span class="app-icon filter-icon" aria-hidden="true"></span>{{ labels["filters"] }}</button>
+          {% include "settings-button.html" %}
+        </div>
+        <form id="catalog-filters" class="filters sheet-content" action="/" method="get" aria-label="{{ labels["filters"] }}">
+          {% let sheet_title_id = "filter-title" %}
+          {% let sheet_title = labels["filters"] %}
+          {% let sheet_close = labels["close_filters"] %}
+          {% include "sheet-heading.html" %}
           <fieldset>
             <legend>{{ labels["colors"] }}</legend>
-            <div class="color-picks">
+            <div class="color-options">
               {% for color in colors %}
-              <label class="pick">
+              <label class="color-option">
                 <input type="checkbox" name="color" value="{{ color }}"{% if filters.includes_color(color) %} checked{% endif %}>
-                <span class="filter-swatch" data-color="{{ color }}" aria-hidden="true"></span>
-                <span>{{ labels[*color] }}</span>
-                <span class="pick-check" aria-hidden="true">✓</span>
+                <span class="color-sample filter-color-sample" data-color="{{ color }}" aria-hidden="true"></span>
+                <span class="color-name">{{ labels[*color] }}</span>
               </label>
               {% endfor %}
             </div>
@@ -53,7 +55,7 @@
             <button type="submit" class="primary" data-filter-preview data-label="{{ labels["show_sets"] }}">{{ labels["show_results"] }}</button>
           </div>
         </form>
-        <dialog class="filter-dialog" aria-labelledby="filter-title"></dialog>
+        <dialog class="app-sheet filter-dialog" aria-labelledby="filter-title"></dialog>
       </div>
       <section class="results" aria-labelledby="results-title" data-matched-sets="{{ matched }}">
         <header class="results-head">
@@ -103,7 +105,7 @@
               <div class="card-info">
                 <div class="card-title">
                   <h3>{{ card.name }}</h3>
-                  <span class="card-round">R{{ card.selected.number }}</span>
+                  <span class="card-round">R{{ card.selected.number }}{% if let Some(year) = card.selected.year %} · {{ year }}{% endif %}</span>
                 </div>
                 {% if !card.selected.palette.is_empty() %}
                 <div class="card-palette">
