@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ru" data-variant="A">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GMK Library · прототип Metro</title>
+<style>
+@font-face { font-family: "Segoe WP"; src: url("SegoeWP.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Segoe WP"; src: url("SegoeWP-Light.ttf") format("truetype"); font-weight: 300; }
+@font-face { font-family: "Segoe WP"; src: url("SegoeWP-Semibold.ttf") format("truetype"); font-weight: 600; }
+:root { color-scheme: dark; font: 16px "Segoe WP", system-ui, sans-serif; --accent: #77dfb6; background: #101515; color: #f3f5f4; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; }
+button, a, input, select { touch-action: manipulation; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+main { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 48px 0 135px; }
+header p { margin: 0; color: var(--accent); font-size: .85rem; font-weight: 600; letter-spacing: .14em; }
+h1, h2 { font-weight: 300; margin: 0; line-height: 1.04; }
+h1 { font-size: clamp(3.2rem, 9vw, 6.5rem); margin: 6px 0 25px; }
+h2 { font-size: 2rem; }
+button { border: 0; color: inherit; background: #263231; min-height: 44px; padding: 8px 14px; }
+button:hover { background: #354846; }
+.toolbar, .pivot, .chips, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar, .pivot { margin-bottom: 20px; }
+.pivot button { color: #a9bbb6; background: transparent; padding-left: 0; margin-right: 14px; font-size: 1.65rem; }
+.pivot [aria-pressed="true"] { color: var(--accent); }
+.chips { margin: 0 0 14px; }
+.chips button { min-height: 38px; }
+.status { color: #b6c6c2; margin: 10px 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
+.tile { background: var(--tile); color: var(--ink); min-width: 0; min-height: 136px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+[data-variant="A"] .tile { display: grid; grid-template-rows: auto auto; padding: 0; gap: 0; }
+.tile-cover { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: #222b2a; color: #d3dedb; text-align: center; font-size: .85rem; }
+.tile-cover span { padding: 8px; }
+.tile-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #222b2a; }
+[data-variant="A"] .tile-info { padding: 12px; }
+.tile-info .palette { margin-top: 9px; }
+.tile h3 { margin: 0; font-size: clamp(1.15rem, 3.2vw, 1.7rem); font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
+.tile small { display: block; margin-top: 5px; }
+.palette { display: flex; gap: 4px; }
+.palette i, .choice i { width: 18px; height: 18px; border: 1px solid currentColor; }
+.fields { display: grid; gap: 14px; padding: 18px; background: #1b2423; margin-bottom: 16px; }
+.fields h2 { margin-bottom: 4px; }
+.field { display: grid; gap: 5px; }
+input[type="search"], select { width: 100%; min-height: 44px; border: 2px solid #80908c; color: inherit; background: #101515; padding: 7px 10px; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { padding: 0 0 6px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { display: flex; align-items: center; min-height: 44px; padding: 5px 8px; gap: 7px; background: #273432; cursor: pointer; }
+.choice:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
+.choice input { accent-color: var(--accent); }
+.actions { justify-content: flex-start; }
+.primary { background: var(--accent); color: #101515; font-weight: 600; }
+.primary:hover { background: #a4f6d5; }
+dialog { width: min(490px, calc(100% - 24px)); max-height: 76dvh; padding: 0; border: 1px solid #65817a; color: inherit; background: #1b2423; }
+dialog .fields { margin: 0; }
+dialog::backdrop { background: #000a; }
+.switcher { position: fixed; z-index: 2; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; background: #eee; color: #171717; white-space: nowrap; border-radius: 22px; box-shadow: 0 3px 16px #0008; }
+.switcher button { background: transparent; color: inherit; border-radius: 22px; font-size: 1.2rem; }
+.switcher output { text-align: center; min-width: 152px; font-size: .84rem; }
+[data-variant="B"] .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-variant="B"] .tile { flex-direction: row; align-items: center; min-height: 78px; }
+[data-variant="B"] .palette { flex-wrap: wrap; justify-content: flex-end; }
+@media (min-width: 721px) {
+  [data-variant="C"] .workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; }
+  [data-variant="C"] .pivot { display: none; }
+  [data-variant="B"] .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  [data-variant="B"] .fields h2, [data-variant="B"] fieldset { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  main { width: calc(100% - 32px); padding-top: 29px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-variant="B"] .tiles { grid-template-columns: 1fr; }
+  [data-variant="A"] .toolbar { position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; margin: 0; padding: 7px 12px calc(58px + env(safe-area-inset-bottom)); justify-content: center; background: #222d2c; }
+  [data-variant="A"] .toolbar button { display: grid; justify-items: center; gap: 4px; min-width: 72px; background: transparent; font-size: .75rem; }
+  [data-variant="A"] .toolbar b { font-family: system-ui, sans-serif; border: 2px solid; border-radius: 50%; width: 34px; height: 34px; line-height: 29px; font-size: 1.2rem; }
+  [data-variant="C"] .workspace { touch-action: pan-y; }
+  dialog { margin: auto auto max(14px, env(safe-area-inset-bottom)); }
+}
+</style>
+</head>
+<body>
+<!-- Throwaway prototype: app bar, inline controls, or pivot; switch with ?variant=A, B, or C. -->
+<main>
+  <header><p>GMK LIBRARY</p><h1>каталог</h1></header>
+  <nav class="toolbar" aria-label="Действия каталога" id="toolbar">
+    <button id="open-search" type="button" aria-haspopup="dialog"><b aria-hidden="true">⌕</b> Поиск</button>
+    <button id="open-filters" type="button" aria-haspopup="dialog"><b aria-hidden="true">≡</b> Фильтры</button>
+  </nav>
+  <nav class="pivot" aria-label="Разделы каталога" id="pivot" hidden>
+    <button type="button" data-panel="results" aria-controls="results" aria-pressed="true">наборы</button>
+    <button type="button" data-panel="filters" aria-controls="fields" aria-pressed="false">фильтры</button>
+  </nav>
+  <div class="workspace" id="workspace">
+    <div id="inline"></div>
+    <section id="results" aria-labelledby="results-title">
+      <h2 id="results-title">Наборы</h2>
+      <p class="status" id="status" role="status"></p>
+      <div class="chips" id="chips" aria-label="Активные фильтры" hidden></div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+  </div>
+</main>
+<dialog id="dialog" aria-labelledby="fields-title"></dialog>
+<form class="fields" id="fields" hidden>
+  <h2 id="fields-title">Поиск и фильтры</h2>
+  <label class="field" id="search-field">Поиск по названию или дизайнеру
+    <input type="search" name="query" placeholder="Например, Olive">
+  </label>
+  <fieldset id="color-field"><legend>Основные цвета</legend><div class="choices" id="choices"></div></fieldset>
+  <label class="field" id="mode-field" hidden>Совпадение цветов
+    <select name="mode"><option value="any">Любой из выбранных</option><option value="all">Все выбранные</option></select>
+  </label>
+  <label class="field" id="year-field">Год групповой покупки
+    <select name="year"><option value="">Все годы</option></select>
+  </label>
+  <div class="actions">
+    <button type="reset">Сбросить</button>
+    <button type="button" class="primary" id="show">К наборам</button>
+  </div>
+</form>
+<nav class="switcher" aria-label="Варианты прототипа">
+  <button type="button" id="previous" aria-label="Предыдущий вариант">‹</button>
+  <output id="variant-label" aria-live="polite"></output>
+  <button type="button" id="next" aria-label="Следующий вариант">›</button>
+</nav>
+<script>
+const sets = [
+  {"name": "GMK Olive", "rounds": [{"number": 2, "designer": "olivia", "aliases": [], "year": 2021, "palette": [{"color": "beige", "hex": "#e0dbc9"}, {"color": "black", "hex": "#39352e"}, {"color": "green", "hex": "#929967"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Olive-R2/kits_pics/blanc.png"}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "beige", "hex": "#ded6bd"}, {"color": "green", "hex": "#868c57"}], "image": null}]},
+  {"name": "GMK Olivia", "rounds": [{"number": 3, "designer": "olivia", "aliases": [], "year": 2023, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null}, {"number": 2, "designer": "olivia", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#29272b"}, {"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}], "image": null}, {"number": 1, "designer": "olivia", "aliases": [], "year": 2018, "palette": [{"color": "pink", "hex": "#deaaa9"}, {"color": "white", "hex": "#f0ece4"}, {"color": "gray", "hex": "#515052"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/olivia/kits_pics/base.jpg"}]},
+  {"name": "GMK Dracula", "rounds": [{"number": 2, "designer": "pikku-allu", "aliases": [], "year": 2021, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dracula-R2/kits_pics/main-core.jpg"}, {"number": 1, "designer": "pikku-allu", "aliases": [], "year": 2019, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dracula/kits_pics/core.jpg"}]},
+  {"name": "GMK Botanical", "rounds": [{"number": 2, "designer": "Hazzy", "aliases": [], "year": 2021, "palette": [{"color": "green", "hex": "#557264"}, {"color": "white", "hex": "#e7e9e2"}, {"color": "beige", "hex": "#ddd4bd"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Botanical-R2/kits_pics/standard-base.png"}, {"number": 1, "designer": "Hazzy", "aliases": [], "year": 2020, "palette": [{"color": "white", "hex": "#e5e9e9"}, {"color": "green", "hex": "#526c61"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/botanical/kits_pics/jungle.jpg"}]},
+  {"name": "GMK Dualshot", "rounds": [{"number": 2, "designer": "GarrettSucks", "aliases": [], "year": 2021, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Dualshot-R2/kits_pics/standard-base.png"}, {"number": 1, "designer": "Profile: GMK 1-1-2-3-4-4", "aliases": [], "year": 2019, "palette": [{"color": "gray", "hex": "#727474"}, {"color": "black", "hex": "#393b3b"}, {"color": "red", "hex": "#dd1126"}, {"color": "yellow", "hex": "#e5a100"}, {"color": "teal", "hex": "#00a4a9"}, {"color": "blue", "hex": "#0084c2"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/dualshot/kits_pics/base.png"}]},
+  {"name": "GMK Lavender", "rounds": [{"number": 1, "designer": "Dotnick", "aliases": [], "year": 2021, "palette": [{"color": "purple", "hex": "#ac95c1"}, {"color": "white", "hex": "#efe7f5"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Lavender/kits_pics/lavender-base.png"}]},
+  {"name": "GMK Mictlan", "rounds": [{"number": 1, "designer": "vheissu", "aliases": [], "year": 2022, "palette": [{"color": "black", "hex": "#343239"}, {"color": "orange", "hex": "#e99554"}, {"color": "green", "hex": "#7bc0ab"}, {"color": "pink", "hex": "#e36caa"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Mictlan/kits_pics/papel-picado.png"}]},
+  {"name": "GMK Metropolis", "rounds": [{"number": 2, "designer": "Nephlock", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Metropolis-R2/kits_pics/base.jpg"}, {"number": 1, "designer": "Nephlock", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#263c4f"}, {"color": "green", "hex": "#5ab9a6"}, {"color": "yellow", "hex": "#e4b854"}, {"color": "orange", "hex": "#d96955"}], "image": null}]},
+  {"name": "GMK Striker", "rounds": [{"number": 2, "designer": "Zambumon", "aliases": [], "year": 2021, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Striker-R2/kits_pics/core.jpg"}, {"number": 1, "designer": "Zambumon", "aliases": [], "year": 2019, "palette": [{"color": "blue", "hex": "#2b5ba1"}, {"color": "white", "hex": "#edf1f8"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/striker/kits_pics/core.png"}]},
+  {"name": "GMK Rainy Day", "rounds": [{"number": 2, "designer": "Owl", "aliases": [], "year": 2024, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Rainy-Day-R2/kits_pics/base.png"}, {"number": 1, "designer": "Owl", "aliases": [], "year": 2020, "palette": [{"color": "blue", "hex": "#627a91"}, {"color": "gray", "hex": "#adb9c4"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/rainyday/kits_pics/base.png"}]},
+  {"name": "GMK Noel", "rounds": [{"number": 1, "designer": "Agilr", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/noel/kits_pics/base.png"}]},
+  {"name": "GMK Nines", "rounds": [{"number": 2, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}, {"number": 1, "designer": "Emir", "aliases": [], "year": 2019, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#aca693"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/nines/kits_pics/base.jpg"}]},
+  {"name": "GMK Yuri", "rounds": [{"number": 2, "designer": "T0mb3ry", "aliases": [], "year": 2020, "palette": [], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Yuri-R2/kits_pics/base.png"}, {"number": 1, "designer": "T0mb3ry", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#393b3b"}, {"color": "beige", "hex": "#e1dbd1"}, {"color": "red", "hex": "#bc251e"}, {"color": "pink", "hex": "#cb3d6e"}, {"color": "purple", "hex": "#5d437e"}, {"color": "yellow", "hex": "#f8c200"}, {"color": "green", "hex": "#768e72"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/yuri/kits_pics/base.jpg"}]},
+  {"name": "GMK Signal", "rounds": [{"number": 1, "designer": "cocobrais", "aliases": [], "year": 2017, "palette": [{"color": "black", "hex": "#171718"}, {"color": "blue", "hex": "#00589f"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/signal/kits_pics/base.png"}]},
+  {"name": "GMK Bleached", "rounds": [{"number": 1, "designer": "botallu", "aliases": [], "year": 2020, "palette": [{"color": "black", "hex": "#171718"}], "image": "https://matrixzj.github.io/assets/images/gmk-keycaps/Bleached/kits_pics/base.png"}]}
+];
+const names = { beige: "Бежевый", black: "Чёрный", blue: "Синий", brown: "Коричневый", gray: "Серый", green: "Зелёный", orange: "Оранжевый", pink: "Розовый", purple: "Фиолетовый", red: "Красный", white: "Белый", yellow: "Жёлтый" };
+const colors = new Map(sets.flatMap(set => set.rounds.flatMap(round => round.palette.map(({color, hex}) => [color, hex]))));
+const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
+const {query, year, mode} = ui.fields.elements;
+const mobile = matchMedia("(max-width: 720px)");
+const variants = {A: "Панель действий", B: "Фильтры над списком", C: "Разделы"};
+let variant = "A";
+let panel = "results";
+
+function element(tag, value, className) {
+  const node = document.createElement(tag);
+  if (value) node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+
+for (const [color, hex] of [...colors].sort()) {
+  const label = element("label", "", "choice");
+  const checkbox = element("input");
+  Object.assign(checkbox, {type: "checkbox", name: "color", value: color});
+  const swatch = element("i");
+  swatch.style.backgroundColor = hex;
+  label.append(checkbox, swatch, names[color] || color);
+  ui.choices.append(label);
+}
+for (const value of [...new Set(sets.flatMap(({rounds}) => rounds.map(round => round.year).filter(Boolean)))].sort((a, b) => b - a)) {
+  year.add(new Option(value, value));
+}
+
+function render() {
+  const selected = [...ui.choices.querySelectorAll(":checked")];
+  const wanted = selected.map(input => input.value);
+  const term = query.value.trim().toLocaleLowerCase();
+  const matches = sets.flatMap(set => {
+    const round = set.rounds.find(round => {
+      const search = [set.name, round.designer, ...round.aliases].join(" ").toLocaleLowerCase();
+      const palette = round.palette.map(swatch => swatch.color);
+      const hasColor = color => palette.includes(color);
+      return search.includes(term) && (!year.value || Number(year.value) === round.year)
+        && (!wanted.length || (mode.value === "all" ? wanted.every(hasColor) : wanted.some(hasColor)));
+    });
+    return round ? [[set, round]] : [];
+  });
+  ui["mode-field"].hidden = wanted.length < 2 || (variant === "A" && ui["color-field"].hidden);
+  ui.status.textContent = matches.length ? `Найдено: ${matches.length} из ${sets.length}` : "По выбранным условиям ничего не найдено.";
+  ui.tiles.replaceChildren(...matches.map(([set, round]) => {
+    const tile = element("article", "", "tile");
+    const palette = element("div", "", "palette");
+    palette.setAttribute("aria-label", round.palette.map(({color}) => names[color] || color).join(", "));
+    for (const {hex} of round.palette) {
+      const swatch = element("i");
+      swatch.style.backgroundColor = hex;
+      palette.append(swatch);
+    }
+    const hex = round.palette[0]?.hex || "#334942";
+    const rgb = hex.slice(1).match(/.{2}/g).map(value => parseInt(value, 16) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    tile.style.setProperty("--tile", hex);
+    tile.style.setProperty("--ink", rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 > .179 ? "#000" : "#fff");
+    const info = element("div", "", "tile-info");
+    info.append(element("h3", set.name), element("small", `R${round.number}${round.year ? " · " + round.year : ""}`));
+    if (variant === "A") {
+      const cover = element("div", "", "tile-cover");
+      const placeholder = element("span", "Фото недоступно");
+      cover.append(placeholder);
+      if (round.image) {
+        const image = element("img");
+        image.alt = `Клавиши ${set.name}, R${round.number}`;
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.onload = () => { placeholder.hidden = true; };
+        image.onerror = () => { image.remove(); };
+        image.src = round.image;
+        cover.append(image);
+      }
+      info.append(palette);
+      tile.append(cover, info);
+    } else {
+      tile.append(palette, info);
+    }
+    return tile;
+  }));
+  const active = [];
+  if (term) active.push([query.value.trim(), () => { query.value = ""; }]);
+  if (year.value) active.push([year.value, () => { year.value = ""; }]);
+  for (const input of selected) active.push([names[input.value] || input.value, () => { input.checked = false; }]);
+  ui.chips.hidden = !active.length;
+  ui.chips.replaceChildren(...active.map(([label, clear], index) => {
+    const button = element("button", label + " ×");
+    button.setAttribute("aria-label", "Убрать: " + label);
+    button.onclick = () => {
+      clear();
+      render();
+      (ui.chips.children[Math.min(index, ui.chips.children.length - 1)] || ui["results-title"]).focus();
+    };
+    return button;
+  }));
+  ui.show.textContent = `К наборам (${matches.length})`;
+}
+
+function layout() {
+  const pivot = variant === "C" && mobile.matches;
+  ui.pivot.hidden = !pivot;
+  ui.toolbar.hidden = variant !== "A";
+  ui.results.hidden = pivot && panel === "filters";
+  ui.fields.hidden = variant === "A" || (pivot && panel !== "filters");
+  for (const button of ui.pivot.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.panel === panel));
+  }
+}
+
+function setVariant(key) {
+  if (ui.dialog.open) ui.dialog.close();
+  variant = Object.hasOwn(variants, key) ? key : "A";
+  document.documentElement.dataset.variant = variant;
+  ui["variant-label"].value = variant + " · " + variants[variant];
+  (variant === "A" ? ui.dialog : ui.inline).append(ui.fields);
+  ui["fields-title"].textContent = "Поиск и фильтры";
+  ui["search-field"].hidden = false;
+  ui["color-field"].hidden = false;
+  ui["year-field"].hidden = false;
+  panel = "results";
+  render();
+  layout();
+}
+
+function cycle(step) {
+  const keys = Object.keys(variants);
+  const next = keys[(keys.indexOf(variant) + step + keys.length) % keys.length];
+  const url = new URL(location.href);
+  url.searchParams.set("variant", next);
+  history.replaceState(null, "", url);
+  setVariant(next);
+}
+
+function openDialog(search) {
+  ui["search-field"].hidden = !search;
+  ui["color-field"].hidden = search;
+  ui["year-field"].hidden = search;
+  ui["fields-title"].textContent = search ? "Поиск" : "Фильтры";
+  render();
+  ui.fields.hidden = false;
+  ui.dialog.showModal();
+  (search ? query : ui.choices.querySelector("input")).focus();
+}
+
+ui["results-title"].tabIndex = -1;
+ui["open-search"].onclick = () => openDialog(true);
+ui["open-filters"].onclick = () => openDialog(false);
+ui.dialog.addEventListener("close", () => { if (variant === "A" && !ui.dialog.open) ui.fields.hidden = true; });
+ui.fields.addEventListener("input", render);
+ui.fields.addEventListener("reset", () => requestAnimationFrame(render));
+ui.fields.addEventListener("submit", event => { event.preventDefault(); ui.show.click(); });
+ui.show.onclick = () => {
+  if (ui.dialog.open) ui.dialog.close();
+  panel = "results";
+  layout();
+  ui["results-title"].focus();
+};
+ui.previous.onclick = () => cycle(-1);
+ui.next.onclick = () => cycle(1);
+ui.pivot.onclick = event => {
+  const button = event.target.closest("[data-panel]");
+  if (button) { panel = button.dataset.panel; layout(); }
+};
+mobile.addEventListener("change", layout);
+document.addEventListener("keydown", event => {
+  if (ui.dialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    cycle(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+let start;
+ui.workspace.addEventListener("touchstart", event => {
+  start = event.touches.length === 1 && !event.target.closest("button, input, select, label") ? event.touches[0] : null;
+}, {passive: true});
+ui.workspace.addEventListener("touchend", event => {
+  if (!start || variant !== "C" || !mobile.matches) return;
+  const end = event.changedTouches[0];
+  const dx = end.clientX - start.clientX;
+  if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(end.clientY - start.clientY) * 1.5) {
+    panel = dx < 0 ? "filters" : "results";
+    layout();
+  }
+  start = null;
+}, {passive: true});
+setVariant(new URLSearchParams(location.search).get("variant") || "A");
+</script>
+</body>
+</html>
