@@ -2,7 +2,12 @@ function initializeArt(content) {
   for (const image of content.querySelectorAll('.art img')) {
     const hideImage = () => { image.hidden = true; };
     image.addEventListener('error', hideImage, { once: true });
-    if (image.complete && !image.naturalWidth) hideImage();
+    if (image.complete) {
+      if (!image.naturalWidth) hideImage();
+    } else {
+      image.dataset.loading = '';
+      image.addEventListener('load', () => { delete image.dataset.loading; }, { once: true });
+    }
   }
 }
 

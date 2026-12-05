@@ -4,14 +4,16 @@
 {% block content %}
   <main class="shell">
     <section class="hero">
-      <h1>{{ labels["title"] }}</h1>
-      <p>{{ labels["intro"] }}</p>
+      <div>
+        <h1>{{ labels["title"] }}</h1>
+        <p>{{ labels["intro"] }}</p>
+      </div>
+      <label class="field catalog-search">{{ labels["search"] }}
+        <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
+      </label>
     </section>
     <div class="catalog">
       <div class="catalog-controls">
-        <label class="field catalog-search">{{ labels["search"] }}
-          <input type="search" name="q" form="catalog-filters" value="{{ filters.search }}" placeholder="{{ labels["placeholder"] }}">
-        </label>
         <button type="button" class="quiet" data-mobile-filters aria-haspopup="dialog" hidden>{{ labels["filters"] }}</button>
         <form id="catalog-filters" class="filters" action="/" method="get" aria-label="{{ labels["filters"] }}">
           <div class="filter-heading">

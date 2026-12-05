@@ -9,7 +9,7 @@ const base = process.argv[2] ?? 'http://127.0.0.1:3000';
 async function main() {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 740 }]) {
+    for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 740 }]) {
       const page = await browser.newPage({ viewport, isMobile: viewport.width < 750 });
       page.setDefaultTimeout(5000);
       if (viewport.width < 750) {

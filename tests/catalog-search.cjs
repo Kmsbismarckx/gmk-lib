@@ -7,7 +7,7 @@ async function main() {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const base = process.argv[2] ?? 'http://127.0.0.1:3000';
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 800, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       page.setDefaultTimeout(5000);
       const search = page.getByRole('searchbox', { name: 'Search' });
@@ -24,8 +24,14 @@ async function main() {
       if (width > 750) {
         const colors = await page.getByRole('group', { name: 'Main colors' }).boundingBox();
         const year = await page.getByRole('combobox', { name: 'Group buy year' }).boundingBox();
-        assert.ok(colors && bounds.y < colors.y && colors.y + colors.height < results.y);
-        assert.ok(year && year.y + year.height < results.y);
+        assert.ok(colors && year && bounds.y + bounds.height < colors.y);
+        if (width > 900) {
+          assert.ok(colors.x + colors.width < results.x);
+          assert.ok(year.x + year.width < results.x);
+        } else {
+          assert.ok(colors.y + colors.height < results.y);
+          assert.ok(year.y + year.height < results.y);
+        }
       }
 
       const now = new Date();
