@@ -26,7 +26,6 @@ pub struct RoundDetails {
     pub profile: Option<String>,
     pub opened: Option<String>,
     pub closed: Option<String>,
-    pub date_source: Option<String>,
     pub color_headers: Vec<String>,
     pub color_rows: Vec<Vec<String>>,
 }
@@ -97,7 +96,7 @@ pub fn load(path: &Path) -> Result<Vec<Set>, Box<dyn std::error::Error>> {
         let mut details = has_details
             .then(|| {
                 transaction.prepare(
-                    "SELECT profile, gb_open, gb_close, date_source, color_codes FROM round_details
+                    "SELECT profile, gb_open, gb_close, color_codes FROM round_details
                      WHERE set_id = ?1 AND round_id = ?2",
                 )
             })
@@ -144,23 +143,20 @@ pub fn load(path: &Path) -> Result<Vec<Set>, Box<dyn std::error::Error>> {
                 let details = match &mut details {
                     Some(statement) => statement
                         .query_row(key, |row| {
-                            let encoded: String = row.get(4)?;
+                            let encoded: String = row.get(3)?;
                             let mut table = serde_json::from_str::<Vec<Vec<String>>>(&encoded)
                                 .map_err(|error| {
                                     rusqlite::Error::FromSqlConversionFailure(
-                                        4,
+                                        3,
                                         rusqlite::types::Type::Text,
                                         Box::new(error),
                                     )
                                 })?
                                 .into_iter();
-                            let date_source: Option<String> = row.get(3)?;
                             Ok(RoundDetails {
                                 profile: row.get(0)?,
                                 opened: row.get(1)?,
                                 closed: row.get(2)?,
-                                date_source: date_source
-                                    .filter(|source| source.starts_with("https://")),
                                 color_headers: table.next().unwrap_or_default(),
                                 color_rows: table.collect(),
                             })
