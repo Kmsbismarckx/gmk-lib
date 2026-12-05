@@ -86,21 +86,34 @@ dialog::backdrop { background: #000a; }
 .tile-open { position: absolute; inset: 0; width: 100%; background: transparent; }
 .tile-open:hover { background: #0001; }
 .detail h1 { font-size: clamp(2.7rem, 8vw, 5.4rem); overflow-wrap: anywhere; }
-.detail .pivot { display: flex; margin-top: 20px; }
-.detail .pivot [aria-selected="true"] { color: var(--accent); border-bottom: 2px solid currentColor; }
+.detail-back { background: transparent; padding-left: 0; color: var(--accent); margin-bottom: 12px; }
+.detail .pivot { display: flex; flex-wrap: nowrap; gap: clamp(14px, 5vw, 38px); margin: 0 0 24px; }
+.detail .pivot button { padding: 2px 0 7px; margin: 0; line-height: 1.05; font-size: clamp(2rem, 7vw, 3.35rem); font-weight: 300; }
+.detail .pivot [aria-selected="true"] { color: var(--accent); box-shadow: inset 0 -2px currentColor; }
 .detail-panel { touch-action: pan-y; }
-.round-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; }
+.round-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px 24px; }
 .round-overview .tile-cover { aspect-ratio: 16 / 9; }
-.round-meta { display: grid; gap: 12px; align-content: start; }
+.round-meta { display: grid; gap: 10px; align-content: start; }
 .round-meta p { margin: 0; color: #b6c6c2; }
-.round-pick [aria-pressed="true"] { background: var(--accent); color: #101515; }
-.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
-.kit-grid article { background: #263231; min-width: 0; }
-.kit-grid h3 { margin: 0; padding: 10px 12px; font-size: 1rem; overflow-wrap: anywhere; }
-.kit-preview { width: 100%; padding: 0; text-align: left; }
+#round-title { font-size: 1.35rem; font-weight: 600; }
+.round-pick { display: grid; gap: 4px; margin: 0 0 8px; }
+.round-pick button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 12px; border-left: 4px solid transparent; text-align: left; }
+.round-pick [aria-pressed="true"] { background: #1d3831; color: var(--accent); border-color: var(--accent); }
+.round-number { font-size: 1.9rem; font-weight: 300; line-height: 1; }
+.round-year { font-size: .95rem; }
+.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); grid-auto-rows: 1fr; gap: 7px; }
+.kit-grid article { background: #245b51; min-width: 0; }
+.kit-grid article, .kit-preview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.kit-grid .tile-cover { width: 100%; aspect-ratio: 4 / 3; align-self: start; }
+.kit-caption { display: flex; align-items: end; padding: 10px 12px; min-height: 48px; font-size: 1.05rem; font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
+.kit-preview { width: 100%; height: 100%; padding: 0; background: transparent; text-align: left; }
+.kit-preview:hover { background: #327568; }
+.kit-grid article:has(.kit-preview) { grid-template-rows: 1fr; }
 @media (max-width: 720px) {
   .round-overview { grid-template-columns: minmax(0, 1fr); }
   .kit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail { padding-bottom: 100px; }
+  .detail-back { position: fixed; z-index: 1; bottom: 0; left: 0; width: 100%; min-height: calc(54px + env(safe-area-inset-bottom)); margin: 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); color: #f3f5f4; background: #222d2c; }
 }
 </style>
 </head>
@@ -127,7 +140,7 @@ dialog::backdrop { background: #000a; }
   </div>
 </main>
 <main class="detail" id="detail" hidden>
-  <button type="button" id="back-catalog">← К каталогу</button>
+  <button type="button" class="detail-back" id="back-catalog">← К каталогу</button>
   <header><h1 id="set-title" tabindex="-1"></h1></header>
   <div class="pivot" role="tablist" aria-label="Разделы набора">
     <button id="round-tab" type="button" role="tab" aria-controls="round-panel" aria-selected="true">раунды</button>
@@ -137,7 +150,7 @@ dialog::backdrop { background: #000a; }
     <section id="round-panel" role="tabpanel" aria-labelledby="round-tab">
       <div class="round-overview">
         <div class="round-meta">
-          <div class="toolbar round-pick" id="round-pick" role="group" aria-label="Раунд"></div>
+          <div class="round-pick" id="round-pick" role="group" aria-label="Раунд"></div>
           <h2 id="round-title"></h2>
           <p id="round-designer"></p>
           <div class="actions"><button type="button" class="primary" id="show-kits">К китам →</button></div>
@@ -422,17 +435,14 @@ function loadRound(round) {
   ui["kit-status"].textContent = round.kits.length ? `Китов: ${round.kits.length}` : "Список китов недоступен.";
   ui["kit-grid"].replaceChildren(...round.kits.map(kit => {
     const card = element("article");
-    const title = element("h3", kit.name);
+    const caption = element("span", kit.name, "kit-caption");
     if (!kit.image) {
-      card.append(photo(null, ""), title);
+      card.append(photo(null, ""), caption);
       return card;
     }
     const button = element("button", "", "kit-preview");
     button.type = "button";
     button.setAttribute("aria-label", `Увеличить фото: ${kit.name}`);
-    const caption = element("span", kit.name);
-    caption.style.display = "block";
-    caption.style.padding = "10px 12px";
     button.append(photo(kit.image, ""), caption);
     button.onclick = () => {
       ui["preview-title"].textContent = kit.name;
@@ -451,7 +461,9 @@ function enterSet(set, round) {
   ui.detail.hidden = false;
   ui["set-title"].textContent = set.name;
   ui["round-pick"].replaceChildren(...set.rounds.map(option => {
-    const button = element("button", option.year ? `R${option.number} · ${option.year}` : `R${option.number}`);
+    const button = element("button");
+    button.append(element("span", `R${option.number}`, "round-number"));
+    if (option.year) button.append(element("span", String(option.year), "round-year"));
     button.type = "button";
     button.dataset.round = option.number;
     button.onclick = () => {
