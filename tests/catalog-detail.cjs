@@ -89,7 +89,11 @@ async function main() {
       await page.waitForURL(catalog);
       await page.waitForFunction((y) => window.scrollY === y, scroll);
       assert.equal(await page.getByRole('searchbox').inputValue(), 'demo');
-      assert.equal(await page.getByRole('combobox', { name: 'Sort by' }).inputValue(), 'za');
+      await page.getByRole('button', { name: 'Filters', exact: true }).click();
+      const filters = page.getByRole('dialog', { name: 'Filters' });
+      assert.equal(await filters.getByRole('combobox', { name: 'Sort by' }).inputValue(), 'za');
+      await filters.getByRole('button', { name: 'Close filters' }).click();
+      await filters.waitFor({ state: 'hidden' });
 
       await page.goto(new URL('/sets/demo-orbit/r2?kit=1', base).href);
       await page.getByRole('img', { name: 'Demo Orbit R2 · Spacebars', exact: true }).waitFor();

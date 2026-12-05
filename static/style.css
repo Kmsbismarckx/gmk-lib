@@ -138,7 +138,6 @@ legend { font-size: .875rem; font-weight: 650; margin-bottom: 6px; padding: 0; }
 .active-filter:hover { border-color: var(--accent); }
 .active-mode { color: var(--muted); font-size: .875rem; }
 .reset-filters { padding: 5px; }
-.results-sort { display: flex; align-items: end; gap: 8px; }
 .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--tile-gap); }
 .card { min-width: 0; background: var(--surface); }
 .card:focus-within, .card:hover { outline: 1px solid var(--accent); }
